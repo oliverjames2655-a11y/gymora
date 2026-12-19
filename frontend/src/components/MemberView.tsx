@@ -1,0 +1,231 @@
+"use client";
+
+import { useState } from "react";
+import { QrCode } from "lucide-react";
+import { api } from "@/lib/api";
+import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, visitLabel } from "@/lib/format";
+import type { Product } from "@/lib/types";
+import { useGym } from "./GymProvider";
+import { RequestSheet } from "./sheets";
+import { Avatar, Card, SectionLabel, StatusPill } from "./ui";
+
+export function MemberView() {
+  const { data, tab, memberId, setMemberId, pending, run, isMember } = useGym();
+  const [product, setProduct] = useState<Product | null>(null);
+  if (!data || !memberId) return null;
+  const member = data.members.find((item) => item.id === memberId) ?? data.members[0];
+  const planDays = data.plans.find((plan) => plan.id === member.plan)?.days ?? 30;
+  const progress = Math.max(0, Math.min(100, (member.daysLeft / planDays) * 100));
+  const mine = data.orders.filter((order) => order.memberId === member.id);
+  const payments = data.payments.filter((payment) => payment.memberId === member.id);
+  const remaining = Math.max(0, 4 - member.streakThisWeek);
+
+  return (
+    <div className="space-y-4">
+      {!isMember && (
+        <label className="block">
+          <span className="sr-only">Member</span>
+          <select value={member.id} onChange={(event) => setMemberId(event.target.value)} className="w-full rounded-2xl border border-white/10 bg-[#1c1f26] px-4 py-3 font-semibold outline-none">
+            {data.members.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.status === "expired" ? "expired" : item.status === "active" ? "active" : `${item.daysLeft}d left`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {tab === "home" && (
+        <>
+          <p className="text-white/55">Assalam o Alaikum,</p>
+          <h1 className="-mt-3 text-4xl font-black">{member.firstName}</h1>
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-white/55">{member.planLabel} membership</p>
+              <StatusPill status={member.status} />
+            </div>
+            <p className="mt-2 text-4xl font-black tracking-tight">{Math.max(member.daysLeft, 0)} <span className="text-lg font-semibold text-white/50">days left</span></p>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-emerald-400" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="mt-2 text-sm text-white/50">Valid until <span className="font-semibold text-white">{longDate(member.endsOn)}</span></p>
+          </Card>
+          <div className="grid place-items-center py-2">
+            <div className="grid h-52 w-52 place-items-center rounded-full bg-[#d6ff3f] text-center text-black">
+              <div>
+                <QrCode className="mx-auto mb-1" />
+                <p className="text-2xl leading-tight font-black">Scan the gate QR</p>
+                <p className="text-sm font-semibold">with your phone camera</p>
+              </div>
+            </div>
+          </div>
+          <p className="text-center text-sm text-white/50">Point your camera at the code on the gate screen and tap the link. One check-in per day.</p>
+          <p className="text-center text-sm font-semibold text-white/70">{data.gymQuiet ? "Gym is quiet right now" : "Gym is busy right now"}</p>
+          <Card className="p-4">
+            <p className="text-sm text-white/45">Weekly streak</p>
+            <p className="text-4xl font-black">{member.streakWeeks} <span className="text-base font-semibold text-white/45">weeks</span></p>
+            <p className="text-sm text-white/50">in a row with 4+ visits</p>
+            <p className="mt-3 text-sm">This week <span className="font-bold">{member.streakThisWeek} of 4</span> visits</p>
+            <p className="text-sm text-white/55">
+            {remaining === 0
+              ? "This week is already in the streak."
+              : member.streakWeeks === 0
+                ? `${remaining} more visit${remaining === 1 ? "" : "s"} this week starts a streak.`
+                : `${remaining} more visit${remaining === 1 ? "" : "s"} by Sunday to keep your streak.`}
+          </p>
+          </Card>
+          <div className="grid grid-cols-2 gap-2">
+            <Card className="p-4"><p className="text-3xl font-black">{member.visitsThisMonth}</p><p className="text-sm text-white/45">visits this month</p></Card>
+            <Card className="p-4"><p className="text-3xl font-black">{member.visits30}</p><p className="text-sm text-white/45">last 30 days</p></Card>
+          </div>
+        </>
+      )}
+
+      {tab === "visits" && (
+        <>
+          <h1 className="text-4xl font-black">My visits</h1>
+          <p className="text-white/50">{member.visitsThisMonth} this month · {member.streakWeeks}-week streak</p>
+          <SectionLabel>Last 6 weeks</SectionLabel>
+          <Calendar today={data.today} dates={member.visitDates} />
+          <SectionLabel>Check-ins</SectionLabel>
+          <Card className="divide-y divide-white/8">
+            {member.recentVisits.length === 0 && <p className="p-4 text-sm text-white/40">No check-ins yet.</p>}
+            {member.recentVisits.map((visit) => (
+              <div key={visit.at} className="flex items-center justify-between px-4 py-3 text-sm">
+                <span>{visitLabel(visit.at, data.today)}</span>
+                <span className="text-white/45">{SOURCE[visit.source]}</span>
+              </div>
+            ))}
+          </Card>
+        </>
+      )}
+
+      {tab === "store" && (
+        <>
+          <h1 className="text-4xl font-black">Store</h1>
+          <p className="text-sm text-white/50">Request a PT session, diet plan or protein. Pay at the front desk; nothing is charged in the app.</p>
+          {(["pt", "diet", "protein"] as const).map((category) => (
+            <section key={category} className="space-y-2">
+              <SectionLabel>{CATEGORY[category]}</SectionLabel>
+              {data.products.filter((item) => item.category === category).map((item) => {
+                const soldOut = item.trackStock && (item.stock ?? 0) <= 0;
+                const low = item.trackStock && (item.stock ?? 0) > 0 && (item.stock ?? 0) <= 3;
+                return (
+                  <button type="button" key={item.id} disabled={soldOut} onClick={() => setProduct(item)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#17191f] p-3 text-left disabled:opacity-50">
+                    <span className="text-2xl">{item.emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold">{item.name}</span>
+                      <span className="block text-sm text-white/45">{item.description}</span>
+                      {soldOut && <span className="text-xs font-bold text-rose-300">Sold out</span>}
+                      {low && <span className="text-xs font-bold text-amber-300">Only {item.stock} left</span>}
+                    </span>
+                    <span className="text-right">
+                      <span className="block font-black">{rs(item.price)}</span>
+                      <span className="text-xs text-white/40">{item.unit}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </section>
+          ))}
+          <section className="space-y-2">
+            <h2 className="text-lg font-black">My requests</h2>
+            {mine.length === 0 && <p className="text-sm text-white/40">No requests yet.</p>}
+            {mine.map((order) => (
+              <Card key={order.id} className="flex items-center justify-between p-3 text-sm">
+                <span>
+                  <span className="block font-bold">{order.quantity > 1 ? `${order.quantity} × ` : ""}{order.productName}</span>
+                  <span className="text-white/40">{order.status}</span>
+                </span>
+                <span className="font-black">{rs(order.amount)}</span>
+              </Card>
+            ))}
+          </section>
+          {product && <RequestSheet product={product} memberId={member.id} onClose={() => setProduct(null)} />}
+        </>
+      )}
+
+      {tab === "account" && (
+        <>
+          <div className="flex items-center gap-3">
+            <Avatar initials={member.initials} color={member.color} size={56} />
+            <div>
+              <h1 className="text-2xl font-black">{member.name}</h1>
+              <StatusPill status={member.status} />
+            </div>
+          </div>
+          <Card className="divide-y divide-white/8 text-sm">
+            <Line label="Plan" value={member.planLabel} />
+            <Line label="Valid until" value={longDate(member.endsOn)} />
+            <Line label="Member since" value={longDate(member.joinedOn)} />
+            <Line label="Phone" value={member.phone} />
+            <Line label="Email" value={member.email || "—"} />
+          </Card>
+          {data.viewer.demo && <><button
+            type="button"
+            disabled={pending}
+            onClick={() => run(() => api.demoPay(member.id), "30 days added. No real charge.")}
+            className="w-full rounded-2xl bg-[#d6ff3f] py-4 font-black text-black disabled:opacity-40"
+          >
+            Pay Now · add 30 days
+          </button>
+          <p className="text-center text-xs text-white/40">Demo mock: no real money is charged. {daysLabel(member.daysLeft)}</p></>}
+          <SectionLabel>Payment history</SectionLabel>
+          <div className="space-y-2">
+            {payments.map((payment) => (
+              <Card key={payment.id} className="flex items-center justify-between p-4 text-sm">
+                <span>
+                  <span className="block font-bold">{payment.planLabel} · {payment.methodLabel}</span>
+                  <span className="text-white/40">{longDate(payment.periodStart)} → {longDate(payment.periodEnd)}</span>
+                </span>
+                <span className="font-black">{rs(payment.amount)}</span>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Calendar({ today, dates }: { today: string; dates: string[] }) {
+  const set = new Set(dates);
+  const [y, m, d] = today.split("-").map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d));
+  const weekday = cursor.getUTCDay();
+  cursor.setUTCDate(cursor.getUTCDate() + (weekday === 0 ? -6 : 1 - weekday) - 35);
+  const start = cursor.toISOString().slice(0, 10);
+  const cells = Array.from({ length: 42 }, (_, index) => addDays(start, index));
+  return (
+    <Card className="p-3">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-white/40">
+        {["M", "T", "W", "T", "F", "S", "S"].map((label, index) => <span key={`${label}-${index}`}>{label}</span>)}
+      </div>
+      <div className="mt-2 grid grid-cols-7 gap-1">
+        {cells.map((date) => {
+          const future = date > today;
+          const visited = set.has(date);
+          const isToday = date === today;
+          return (
+            <span key={date} className={`grid h-9 place-items-center rounded-xl text-xs font-bold ${visited ? "bg-[#3b82f6] text-white" : "bg-white/5 text-white/35"} ${isToday ? "ring-2 ring-[#d6ff3f]" : ""} ${future && !visited ? "opacity-40" : ""}`}>
+              {Number(date.slice(-2))}
+            </span>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex gap-4 text-xs text-white/50">
+        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-[#3b82f6]" /> Visited</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm ring-2 ring-[#d6ff3f]" /> Today</span>
+      </div>
+    </Card>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+      <span className="text-white/45">{label}</span>
+      <span className="truncate font-semibold">{value}</span>
+    </div>
+  );
+}
