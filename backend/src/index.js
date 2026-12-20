@@ -210,7 +210,10 @@ app.use((error, _req, res, _next) => {
   res.status(status).json({ error: status === 500 && process.env.NODE_ENV === "production" ? "Something went wrong" : error.message || "Something went wrong" });
 });
 
+// Vercel runs the exported app as a function; locally we listen on a port.
+export default app;
+
 const port = Number(process.env.PORT || 4000);
-app.listen(port, () => {
+if (!process.env.VERCEL) app.listen(port, () => {
   console.log(`Gymora API listening on http://localhost:${port} (${auth.enabled ? "sign-in required" : "demo mode, no sign-in"}${auth.enabled ? `, mail ${mailConfigured() ? "on" : "off"}` : ""})`);
 });
