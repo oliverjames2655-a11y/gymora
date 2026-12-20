@@ -47,7 +47,7 @@ export function change(now: number, before: number) {
 }
 
 export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-white/10 bg-[#17191f] ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-white/10 bg-surface-3 ${className}`}>{children}</div>;
 }
 
 export function Label({ children }: { children: ReactNode }) {
@@ -79,14 +79,14 @@ export function PageHead({ title, hint, action }: { title: string; hint?: string
 }
 
 export function Kpi({ label, value, sub, delta, tone = "default", icon }: { label: string; value: string; sub?: ReactNode; delta?: number | null; tone?: "default" | "accent" | "bad" | "warn"; icon?: ReactNode }) {
-  const ring = tone === "accent" ? "border-[#d6ff3f]/40 bg-[#d6ff3f]/[0.06]" : tone === "bad" ? "border-rose-400/30 bg-rose-400/[0.05]" : tone === "warn" ? "border-amber-400/30 bg-amber-400/[0.05]" : "border-white/10 bg-[#17191f]";
+  const ring = tone === "accent" ? "border-brand/40 bg-brand/[0.06]" : tone === "bad" ? "border-rose-400/30 bg-rose-400/[0.05]" : tone === "warn" ? "border-amber-400/30 bg-amber-400/[0.05]" : "border-white/10 bg-surface-3";
   return (
     <div className={`rounded-2xl border p-5 ${ring}`}>
       <div className="flex items-center justify-between gap-2">
         <Label>{label}</Label>
         {icon && <span className="text-white/35">{icon}</span>}
       </div>
-      <p className={`mt-3 text-[1.9rem] leading-none font-black tracking-tight ${tone === "accent" ? "text-[#d6ff3f]" : tone === "bad" ? "text-rose-300" : ""}`}>{value}</p>
+      <p className={`mt-3 text-[1.9rem] leading-none font-black tracking-tight ${tone === "accent" ? "text-brand-ink" : tone === "bad" ? "text-rose-300" : ""}`}>{value}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/50">
         {delta != null && (
           <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${delta >= 0 ? "bg-emerald-400/15 text-emerald-300" : "bg-rose-400/15 text-rose-300"}`}>
@@ -167,11 +167,13 @@ export function InvoiceBadge({ state }: { state: string }) {
 }
 
 export function PlanChip({ name }: { name: string }) {
-  const style = name === "Pro" ? "border-[#d6ff3f]/40 text-[#d6ff3f]" : name === "Growth" ? "border-sky-300/30 text-sky-200" : "border-white/15 text-white/70";
+  const style = name === "Pro" ? "border-brand/40 text-brand-ink" : name === "Growth" ? "border-sky-300/30 text-sky-200" : "border-white/15 text-white/70";
   return <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${style}`}>{name}</span>;
 }
 
-export function GymMark({ name, size = 44 }: { name: string; size?: number }) {
+export function GymMark({ name, logo, size = 44 }: { name: string; logo?: string | null; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element -- data URL from the API
+  if (logo) return <img src={logo} alt="" className="shrink-0 rounded-xl bg-white/[0.04] object-contain" style={{ width: size, height: size }} />;
   const initials = name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0])).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   let hash = 0;
   for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
@@ -210,7 +212,7 @@ export function Bars({ points, height = 180, format = rsShort }: { points: { lab
   );
 }
 
-export function Sparkline({ values, color = "#d6ff3f", width = 96, height = 28 }: { values: number[]; color?: string; width?: number; height?: number }) {
+export function Sparkline({ values, color = "var(--brand)", width = 96, height = 28 }: { values: number[]; color?: string; width?: number; height?: number }) {
   if (values.length < 2) return null;
   const max = Math.max(...values, 1);
   const min = Math.min(...values, 0);
@@ -218,13 +220,13 @@ export function Sparkline({ values, color = "#d6ff3f", width = 96, height = 28 }
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * width},${height - 2 - ((v - min) / span) * (height - 4)}`);
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="overflow-visible">
-      <polyline points={pts.join(" ")} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={width} cy={pts[pts.length - 1].split(",")[1]} r={2.5} fill={color} />
+      <polyline points={pts.join(" ")} fill="none" style={{ stroke: color }} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={width} cy={pts[pts.length - 1].split(",")[1]} r={2.5} style={{ fill: color }} />
     </svg>
   );
 }
 
-export function Meter({ value, max, tone = "#d6ff3f" }: { value: number; max: number | null; tone?: string }) {
+export function Meter({ value, max, tone = "var(--brand)" }: { value: number; max: number | null; tone?: string }) {
   if (!max) return <div className="h-1.5 rounded-full bg-white/8"><div className="h-full w-full rounded-full bg-white/15" /></div>;
   const pct = Math.min(100, (value / max) * 100);
   return (
@@ -243,7 +245,7 @@ export function Modal({ title, hint, onClose, children, wide }: { title: string;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} className={`relative flex max-h-[90dvh] w-full flex-col rounded-3xl border border-white/10 bg-[#14161c] shadow-2xl ${wide ? "max-w-2xl" : "max-w-lg"}`}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`relative flex max-h-[90dvh] w-full flex-col rounded-3xl border border-white/10 bg-surface-2 shadow-2xl ${wide ? "max-w-2xl" : "max-w-lg"}`}>
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
           <div>
             <h2 className="text-xl font-black">{title}</h2>
@@ -269,7 +271,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-const control = "w-full rounded-xl border border-white/10 bg-[#0f1115] px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#d6ff3f]/60";
+const control = "w-full rounded-xl border border-white/10 bg-surface-1 px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-white/30 focus:border-brand/60";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${control} ${props.className ?? ""}`} />;
@@ -285,7 +287,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 
 type Tone = "primary" | "ghost" | "danger" | "quiet";
 const TONES: Record<Tone, string> = {
-  primary: "bg-[#d6ff3f] text-black hover:bg-[#e2ff6e]",
+  primary: "bg-brand text-on-brand hover:bg-brand/85",
   ghost: "border border-white/12 bg-white/[0.04] text-white hover:bg-white/10",
   danger: "bg-rose-500/15 text-rose-300 hover:bg-rose-500/25",
   quiet: "text-white/60 hover:bg-white/8 hover:text-white",
@@ -310,7 +312,7 @@ export function Choice<T extends string>({ value, options, onChange }: { value: 
           type="button"
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`rounded-xl border px-3 py-2.5 text-left transition ${value === option.id ? "border-[#d6ff3f] bg-[#d6ff3f]/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
+          className={`rounded-xl border px-3 py-2.5 text-left transition ${value === option.id ? "border-brand bg-brand/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
         >
           <span className="block text-sm font-bold">{option.label}</span>
           {option.sub && <span className="block text-xs text-white/50">{option.sub}</span>}
@@ -329,10 +331,10 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           type="button"
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition ${value === option.id ? "bg-[#d6ff3f] text-black" : "bg-white/[0.06] text-white/65 hover:bg-white/12 hover:text-white"}`}
+          className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition ${value === option.id ? "bg-brand text-on-brand" : "bg-white/[0.06] text-white/65 hover:bg-white/12 hover:text-white"}`}
         >
           {option.label}
-          {option.count != null && <span className={`ml-1.5 ${value === option.id ? "text-black/60" : "text-white/35"}`}>{option.count}</span>}
+          {option.count != null && <span className={`ml-1.5 ${value === option.id ? "text-on-brand/60" : "text-white/35"}`}>{option.count}</span>}
         </button>
       ))}
     </div>

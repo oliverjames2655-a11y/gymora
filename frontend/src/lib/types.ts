@@ -100,6 +100,7 @@ export type Session =
       email: string;
       vendor: { id: string; name: string; role: string } | null;
       staff: boolean;
+      gymSlug?: string | null;
       member: { id: string; name: string } | null;
     };
 

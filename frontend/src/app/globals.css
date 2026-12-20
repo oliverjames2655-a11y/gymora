@@ -1,14 +1,81 @@
 @import "tailwindcss";
 
+/* Theme tokens. The vendor console keeps these defaults; a gym page overrides them from its
+   brand colours (lib/theme.ts). text-white and bg-black follow the mode through --ink. */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-4: var(--surface-4);
+  --color-surface-5: var(--surface-5);
+  --color-surface-6: var(--surface-6);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-on-brand: var(--on-brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-2-ink: var(--brand-2-ink);
+  --color-on-brand-2: var(--on-brand-2);
+}
+
 :root {
   color-scheme: dark;
+  --page: #07080a;
+  --surface-0: #0b0d10;
+  --surface-1: #0f1115;
+  --surface-2: #14161c;
+  --surface-3: #17191f;
+  --surface-4: #1c1f26;
+  --surface-5: #22252c;
+  --surface-6: #2a2e36;
+  --ink: #ffffff;
+  --ink-inverse: #000000;
+  --brand: #d6ff3f;
+  --brand-ink: #d6ff3f;
+  --on-brand: #000000;
+  --brand-2: #7dd3fc;
+  --brand-2-ink: #7dd3fc;
+  --on-brand-2: #000000;
+  --color-white: var(--ink);
+  --color-black: var(--ink-inverse);
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+  --page: #e9ebef;
+  --surface-0: #f4f5f7;
+  --surface-1: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #ffffff;
+  --surface-4: #eef0f3;
+  --surface-5: #e4e7eb;
+  --surface-6: #d5d9df;
+  --ink: #0b0d10;
+  --ink-inverse: #ffffff;
+  --brand-ink: #4d7c0f;
+  --brand-2-ink: #0369a1;
+  /* Pale status tints are made for dark backgrounds; use deeper shades on light ones. */
+  --color-emerald-200: #047857;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-200: #b45309;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-rose-200: #be123c;
+  --color-rose-300: #be123c;
+  --color-rose-400: #e11d48;
+  --color-sky-200: #0369a1;
+  --color-sky-300: #0284c7;
+  --color-violet-300: #6d28d9;
 }
 
 body {
   margin: 0;
-  background: #07080a;
-  color: #f4f6f8;
+  background: var(--page);
+  color: var(--ink);
   font-family: var(--font-geist-sans), sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 button,

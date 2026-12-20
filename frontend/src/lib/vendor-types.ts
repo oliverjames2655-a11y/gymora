@@ -1,3 +1,4 @@
+import type { Brand } from "./theme";
 export type Perm = "gyms" | "subs" | "license" | "billing" | "plans" | "users" | "notes";
 export type RoleId = "owner" | "admin" | "account_manager" | "support" | "viewer";
 export type Cycle = "trial" | "monthly" | "annual";
@@ -24,6 +25,7 @@ export type Gym = {
   email: string | null;
   branches: number;
   live: boolean;
+  brand: Brand;
   status: GymStatus;
   displayStatus: DisplayStatus;
   createdAt: string;
@@ -124,6 +126,18 @@ export type VendorUser = {
   loginLinked: boolean;
 };
 
+export type GymUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: "owner" | "desk";
+  roleLabel: string;
+  status: "active" | "disabled";
+  gymId: string | null;
+  loginLinked: boolean;
+  createdAt: string;
+};
+
 export type Activity = {
   id: string;
   actorId: string | null;
@@ -186,6 +200,9 @@ export type VendorState = {
   cycles: Record<Cycle, { label: string; days: number }>;
   plans: Plan[];
   users: VendorUser[];
+  gymUsers: GymUser[];
+  /** A warning from the last action, e.g. the login email could not be sent. */
+  notice?: string | null;
   gyms: Gym[];
   subscriptions: Subscription[];
   invoices: Invoice[];

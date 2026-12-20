@@ -53,6 +53,14 @@ For **Forgot password**, enable the Email provider and add your exact reset URL 
 
 Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000. The gate QR changes every 30 seconds. The member check-in page is `/check-in?code=...`.
 
+## Gym white labeling
+
+Every gym has its own address: `http://localhost:3000/<gym-slug>` (for example `/gympulse-dha`). `/` opens the live gym. In **Vendor → Gyms → Onboard gym** (or **Edit** on a gym page) set the address, upload a logo, and pick the primary and secondary colours (fixed swatches or a custom colour) and a surface palette. The owner and member apps at that address use the logo and colours, with a dark/light switch in the header. The vendor console keeps its own look and also has the switch.
+
+For an existing Supabase project, run `supabase/branding-migration.sql` once in the SQL editor. It only adds columns and fills addresses from gym names.
+
+Each gym has its own data: members, payments, check-ins, store items and requests carry a `gym_id`, and the API only reads and writes the rows of the gym whose address the app is open at. A gym user only gets in at their own gym's address; a member only at the gym they joined. A newly onboarded gym's portal opens right away with no members and the standard store price list (stock 0). For an existing Supabase project, run `supabase/gym-data-migration.sql` once: it adds the columns, gives every existing row to the live gym, and makes a mobile number unique per gym instead of across all gyms. It deletes no rows.
+
 ## Vendor console
 
 `/vendor` is the full-width console for the company selling GymPulse to gyms. It covers:

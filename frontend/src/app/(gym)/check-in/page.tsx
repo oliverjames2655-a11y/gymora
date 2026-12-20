@@ -1,11 +1,6 @@
 import { Suspense } from "react";
-import { CheckInScreen } from "@/components/CheckInScreen";
-import { Splash } from "@/components/ui";
+import { LiveGymRedirect } from "@/components/LiveGymRedirect";
 
-export default function CheckInPage() {
-  return (
-    <Suspense fallback={<Splash />}>
-      <CheckInScreen />
-    </Suspense>
-  );
+export default function LegacyPage() {
+  return <Suspense><LiveGymRedirect path="/check-in" /></Suspense>;
 }

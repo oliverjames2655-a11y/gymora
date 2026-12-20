@@ -45,9 +45,9 @@ export function BillingView() {
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
-          <PanelHead title="Billed vs collected" hint="Last 6 months" action={<div className="flex gap-4 text-xs text-white/55"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#d6ff3f]" />Collected</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-white/25" />Still open</span></div>} />
+          <PanelHead title="Billed vs collected" hint="Last 6 months" action={<div className="flex gap-4 text-xs text-white/55"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />Collected</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-white/25" />Still open</span></div>} />
           <div className="px-5 pt-4 pb-5">
-            <Bars height={190} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "Collected", value: Math.min(p.collected, p.billed || p.collected), color: "#d6ff3f" }, { name: "Still open", value: Math.max(0, p.billed - p.collected), color: "rgba(255,255,255,0.22)" }] }))} />
+            <Bars height={190} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "Collected", value: Math.min(p.collected, p.billed || p.collected), color: "var(--brand)" }, { name: "Still open", value: Math.max(0, p.billed - p.collected), color: "rgba(255,255,255,0.22)" }] }))} />
           </div>
         </Panel>
         <Panel>
@@ -87,7 +87,7 @@ export function BillingView() {
             {list.map((inv) => (
               <tr key={inv.id} className="hover:bg-white/[0.03]">
                 <td className="px-5 py-3 font-bold">{inv.number}</td>
-                <td className="px-5 py-3"><Link href={`/vendor/gyms/${inv.gymId}`} className="font-bold hover:text-[#d6ff3f]">{inv.gymName}</Link></td>
+                <td className="px-5 py-3"><Link href={`/vendor/gyms/${inv.gymId}`} className="font-bold hover:text-brand-ink">{inv.gymName}</Link></td>
                 <td className="px-5 py-3 text-white/70">{inv.planName} <span className="text-white/40">{inv.cycle}</span></td>
                 <td className="px-5 py-3 whitespace-nowrap text-white/70">{fullDate(inv.issuedOn)}</td>
                 <td className="px-5 py-3 whitespace-nowrap text-white/70">{fullDate(inv.dueOn)}{inv.daysOverdue > 0 && <p className="text-xs text-rose-300">{inv.daysOverdue}d late</p>}</td>

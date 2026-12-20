@@ -36,23 +36,25 @@ export function MembersView() {
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-4xl font-black tracking-tight">Members</h1>
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full bg-[#d6ff3f] px-4 py-2.5 font-black text-black"><Plus size={16} /> Add</button>
+        <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2.5 font-black text-on-brand"><Plus size={16} /> Add</button>
       </div>
-      <label className="mb-3 flex items-center gap-2 rounded-2xl bg-[#1c1f26] px-4 py-3 text-white/40">
+      <div className="lg:mb-4 lg:flex lg:items-center lg:gap-4">
+      <label className="mb-3 flex items-center gap-2 rounded-2xl bg-surface-4 px-4 py-3 text-white/40 lg:mb-0 lg:w-96">
         <Search size={18} />
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name or phone" aria-label="Search members" className="w-full bg-transparent text-white outline-none placeholder:text-white/35" />
       </label>
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 lg:mb-0 lg:pb-0">
         {(["all", "active", "expiring", "expired"] as const).map((item) => (
-          <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={`rounded-full px-3 py-2 text-sm font-bold capitalize ${filter === item ? "bg-[#d6ff3f] text-black" : "bg-[#22252c] text-white/75"}`}>
+          <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={`rounded-full px-3 py-2 text-sm font-bold capitalize ${filter === item ? "bg-brand text-on-brand" : "bg-surface-5 text-white/75"}`}>
             {item} {counts[item]}
           </button>
         ))}
       </div>
-      <div className="space-y-2">
-        {members.length === 0 && <p className="py-8 text-center text-sm text-white/40">No members match.</p>}
+      </div>
+      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 lg:gap-3">
+        {members.length === 0 && <p className="col-span-full py-8 text-center text-sm text-white/40">No members match.</p>}
         {members.map((member) => (
-          <button type="button" key={member.id} onClick={() => { setOpenId(member.id); setRenewing(false); }} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#17191f] px-3 py-3 text-left">
+          <button type="button" key={member.id} onClick={() => { setOpenId(member.id); setRenewing(false); }} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-surface-3 px-3 py-3 text-left">
             <Avatar initials={member.initials} color={member.color} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{member.name}</span>
@@ -107,7 +109,7 @@ function MemberSheet({
   return (
     <div className="fixed inset-0 z-40">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Member" className="absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl border border-white/10 bg-[#14161c] px-5 pt-4 pb-8">
+      <div role="dialog" aria-modal="true" aria-label="Member" className="absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl lg:top-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-3xl border border-white/10 bg-surface-2 px-5 pt-4 pb-8">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-black">Member</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/8">×</button>
@@ -132,13 +134,13 @@ function MemberSheet({
           <Row label="Email" value={member.email || "—"} />
         </Card>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={`tel:${member.phone}`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2a2e36] py-3 font-bold"><Phone size={16} /> Call</a>
-          <a href={waLink(member.phone, `Assalam o Alaikum ${member.firstName}!`)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1faa59] py-3 font-bold"><MessageCircle size={16} /> WhatsApp</a>
+          <a href={`tel:${member.phone}`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-surface-6 py-3 font-bold"><Phone size={16} /> Call</a>
+          <a href={waLink(member.phone, `Assalam o Alaikum ${member.firstName}!`)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1faa59] py-3 font-bold text-[#fff]"><MessageCircle size={16} /> WhatsApp</a>
         </div>
         <button type="button" disabled={pending || member.checkedInToday || member.status === "expired"} onClick={onCheckIn} className="mt-2 w-full rounded-2xl bg-white/10 py-3 font-bold disabled:opacity-40">
           {member.checkedInToday ? "Already checked in today" : "Check in at desk"}
         </button>
-        <button type="button" onClick={onRenew} className="mt-2 w-full rounded-2xl bg-[#d6ff3f] py-3 font-black text-black">Renew membership</button>
+        <button type="button" onClick={onRenew} className="mt-2 w-full rounded-2xl bg-brand py-3 font-black text-on-brand">Renew membership</button>
         {member.loginLinked && <p className="mt-2 text-center text-xs text-white/45">App login is ready. They sign in at /login.</p>}
         {onGrantLogin && (
           <button type="button" onClick={onGrantLogin} className="mt-2 w-full rounded-2xl border border-white/10 py-3 font-bold">Create app login</button>

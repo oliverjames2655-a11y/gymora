@@ -14,7 +14,7 @@ function AppPasswordField({ value, onChange }: { value: string; onChange: (value
       <button
         type="button"
         onClick={() => onChange(generateAppPassword())}
-        className="mb-2 rounded-full border border-[#d6ff3f]/40 px-3 py-1.5 text-xs font-bold text-[#d6ff3f]"
+        className="mb-2 rounded-full border border-brand/40 px-3 py-1.5 text-xs font-bold text-brand-ink"
       >
         Generate password
       </button>
@@ -46,7 +46,7 @@ export function PlanFields({
         <legend className="mb-2 text-sm text-white/55">Plan</legend>
         <div className="grid gap-2">
           {data.plans.map((item) => (
-            <label key={item.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border px-4 py-3 ${plan === item.id ? "border-[#d6ff3f] bg-[#d6ff3f]/10" : "border-white/10 bg-black/20"}`}>
+            <label key={item.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border px-4 py-3 ${plan === item.id ? "border-brand bg-brand/10" : "border-white/10 bg-black/20"}`}>
               <span className="font-semibold">{item.label}</span>
               <span className="flex items-center gap-3 text-white/70">
                 {rs(item.price)}
@@ -60,7 +60,7 @@ export function PlanFields({
         <legend className="mb-2 text-sm text-white/55">Payment</legend>
         <div className="grid grid-cols-2 gap-2">
           {data.methods.map((item) => (
-            <label key={item.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border px-3 py-3 text-sm font-semibold ${method === item.id ? "border-[#d6ff3f] bg-[#d6ff3f]/10" : "border-white/10 bg-black/20"}`}>
+            <label key={item.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border px-3 py-3 text-sm font-semibold ${method === item.id ? "border-brand bg-brand/10" : "border-white/10 bg-black/20"}`}>
               {item.label}
               <input type="radio" name="method" checked={method === item.id} onChange={() => onMethod(item.id)} />
             </label>
@@ -109,14 +109,14 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
         {needsLogin && <AppPasswordField value={password} onChange={setPassword} />}
         <div className="grid grid-cols-2 gap-2">
           {["male", "female"].map((item) => (
-            <label key={item} className={`rounded-2xl border px-3 py-3 text-center text-sm font-semibold capitalize ${gender === item ? "border-[#d6ff3f] bg-[#d6ff3f]/10" : "border-white/10"}`}>
+            <label key={item} className={`rounded-2xl border px-3 py-3 text-center text-sm font-semibold capitalize ${gender === item ? "border-brand bg-brand/10" : "border-white/10"}`}>
               <input className="mr-2" type="radio" name="gender" checked={gender === item} onChange={() => setGender(item)} />
               {item}
             </label>
           ))}
         </div>
         <PlanFields plan={plan} method={method} onPlan={setPlan} onMethod={setMethod} />
-        <button type="submit" disabled={!ready || pending} className="w-full rounded-2xl bg-[#d6ff3f] py-3.5 text-base font-black text-black disabled:opacity-40">
+        <button type="submit" disabled={!ready || pending} className="w-full rounded-2xl bg-brand py-3.5 text-base font-black text-on-brand disabled:opacity-40">
           Add member · {rs(price)}
         </button>
       </form>
@@ -143,7 +143,7 @@ export function RenewSheet({ member, onClose }: { member: Member; onClose: () =>
       >
         <p className="text-sm text-white/55">Current plan ends {member.daysLeft < 0 ? "already" : "on"} the date below. A new term is added from the later of today and that date.</p>
         <PlanFields plan={plan} method={method} onPlan={setPlan} onMethod={setMethod} />
-        <button type="submit" disabled={pending} className="w-full rounded-2xl bg-[#d6ff3f] py-3.5 font-black text-black disabled:opacity-40">
+        <button type="submit" disabled={pending} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-40">
           Renew · {rs(price)}
         </button>
       </form>
@@ -172,7 +172,7 @@ export function GrantLoginSheet({ member, onClose }: { member: Member; onClose: 
           <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-base text-white outline-none" />
         </label>
         <AppPasswordField value={password} onChange={setPassword} />
-        <button type="submit" disabled={pending || email.trim().length < 3 || password.length < 8} className="w-full rounded-2xl bg-[#d6ff3f] py-3.5 font-black text-black disabled:opacity-40">
+        <button type="submit" disabled={pending || email.trim().length < 3 || password.length < 8} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-40">
           Create app login
         </button>
       </form>
@@ -213,7 +213,7 @@ export function RequestSheet({ product, memberId, onClose }: { product: Product;
           <textarea maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 h-24 w-full resize-none rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none" />
           <span className="mt-1 block text-right text-xs">{note.length}/200</span>
         </label>
-        <button type="submit" disabled={pending || max < 1} className="w-full rounded-2xl bg-[#d6ff3f] py-3.5 font-black text-black disabled:opacity-40">
+        <button type="submit" disabled={pending || max < 1} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-40">
           Send request · {rs(product.price * quantity)}
         </button>
         <p className="text-center text-xs text-white/40">No payment in the app. Pay cash, card, JazzCash or Easypaisa at the front desk.</p>

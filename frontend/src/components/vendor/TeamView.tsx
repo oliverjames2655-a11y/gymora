@@ -87,7 +87,7 @@ export function TeamView() {
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-3">
                     <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xs font-black">{u.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
-                    <div><p className="font-bold">{u.name}{self && <span className="ml-2 text-xs font-normal text-[#d6ff3f]">You</span>}</p><p className="text-xs text-white/45">{u.email}</p>
+                    <div><p className="font-bold">{u.name}{self && <span className="ml-2 text-xs font-normal text-brand-ink">You</span>}</p><p className="text-xs text-white/45">{u.email}</p>
                       {data.auth && !u.loginLinked && <p className="text-xs text-amber-300">No sign-in account linked</p>}
                     </div>
                   </div>
@@ -129,7 +129,7 @@ export function TeamView() {
         </Table>
       </Panel>
 
-      <h2 className="mt-8 mb-3 flex items-center gap-2 text-lg font-black"><ShieldCheck size={18} className="text-[#d6ff3f]" />Roles and what they can do</h2>
+      <h2 className="mt-8 mb-3 flex items-center gap-2 text-lg font-black"><ShieldCheck size={18} className="text-brand-ink" />Roles and what they can do</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {roleIds.map((r) => (
           <Panel key={r} className="p-5">

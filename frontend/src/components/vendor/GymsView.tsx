@@ -44,12 +44,12 @@ export function GymCard({ gym }: { gym: Gym }) {
   return (
     <Link
       href={`/vendor/gyms/${gym.id}`}
-      className={`group flex flex-col rounded-2xl border bg-[#17191f] p-5 transition hover:-translate-y-0.5 hover:border-[#d6ff3f]/40 hover:shadow-[0_12px_40px_-20px_rgba(214,255,63,0.35)] ${gym.health === "risk" ? "border-rose-400/25" : "border-white/10"} ${muted ? "opacity-60 hover:opacity-100" : ""}`}
+      className={`group flex flex-col rounded-2xl border bg-surface-3 p-5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_12px_40px_-20px_rgba(214,255,63,0.35)] ${gym.health === "risk" ? "border-rose-400/25" : "border-white/10"} ${muted ? "opacity-60 hover:opacity-100" : ""}`}
     >
       <div className="flex items-start gap-3">
-        <GymMark name={gym.name} />
+        <GymMark name={gym.name} logo={gym.brand.logo} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[1.05rem] font-black group-hover:text-[#d6ff3f]">{gym.name}</p>
+          <p className="truncate text-[1.05rem] font-black group-hover:text-brand-ink">{gym.name}</p>
           <p className="flex items-center gap-1 text-xs text-white/45"><MapPin size={12} />{gym.city}{gym.branches > 1 && ` · ${gym.branches} branches`}{gym.live && " · this demo"}</p>
         </div>
         <StatusBadge status={gym.displayStatus} />
@@ -70,7 +70,7 @@ export function GymCard({ gym }: { gym: Gym }) {
           <p className="mt-0.5 font-black">{rsShort(gym.salesThisMonth)}</p>
         </div>
         <div className="flex items-end justify-end">
-          <Sparkline values={gym.stats.map((s) => s.membershipRevenue + s.storeRevenue)} color={muted ? "#6b7280" : "#d6ff3f"} />
+          <Sparkline values={gym.stats.map((s) => s.membershipRevenue + s.storeRevenue)} color={muted ? "#6b7280" : "var(--brand)"} />
         </div>
       </div>
 
@@ -164,7 +164,7 @@ export function GymsView() {
           <Table head={["Gym", "Status", "Plan", "MRR", "Members", "Gym sales", "Usage", "Term", "Manager"]}>
             {list.map((g) => (
               <tr key={g.id} onClick={() => router.push(`/vendor/gyms/${g.id}`)} className="cursor-pointer hover:bg-white/[0.03]">
-                <td className="px-5 py-3"><div className="flex items-center gap-3"><GymMark name={g.name} size={32} /><div><p className="font-bold">{g.name}</p><p className="text-xs text-white/45">{g.city}</p></div></div></td>
+                <td className="px-5 py-3"><div className="flex items-center gap-3"><GymMark name={g.name} logo={g.brand.logo} size={32} /><div><p className="font-bold">{g.name}</p><p className="text-xs text-white/45">{g.city}</p></div></div></td>
                 <td className="px-5 py-3"><StatusBadge status={g.displayStatus} /></td>
                 <td className="px-5 py-3"><PlanChip name={g.planName} /> <span className="text-xs text-white/45">{g.cycleLabel}</span></td>
                 <td className="px-5 py-3 font-bold">{g.mrr ? rs(g.mrr) : "—"}</td>

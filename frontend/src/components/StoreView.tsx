@@ -32,7 +32,7 @@ export function StoreView() {
         <h1 className="text-4xl font-black tracking-tight">Store</h1>
         <p className="text-white/50">PT sessions, diet plans and protein</p>
       </div>
-      <Card className="p-4">
+      <Card className="p-4 lg:p-6">
         <p className="text-sm text-white/50">Total add-on earnings</p>
         <p className="text-4xl font-black tracking-tight">{rs(total)}</p>
         <p className="text-sm text-white/50">{done.length} done orders · {data.monthLabel} {rs(monthTotal)}</p>
@@ -52,23 +52,23 @@ export function StoreView() {
           ["history", "History"],
           ["stock", "Stock"],
         ] as const).map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setTab(id)} className={`rounded-2xl px-4 py-3 text-sm font-bold ${tab === id ? "bg-[#d6ff3f] text-black" : "bg-[#22252c] text-white/75"}`}>{label}</button>
+          <button key={id} type="button" onClick={() => setTab(id)} className={`rounded-2xl px-4 py-3 text-sm font-bold ${tab === id ? "bg-brand text-on-brand" : "bg-surface-5 text-white/75"}`}>{label}</button>
         ))}
       </div>
       {tab === "requests" && (
-        <div className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {open.length === 0 && <p className="text-sm text-white/40">No open requests.</p>}
           {open.map((order) => <OrderCard key={order.id} order={order} today={data.today} pending={pending} onDone={() => run(() => api.doneOrder(order.id), "Marked done")} onCancel={() => run(() => api.cancelOrder(order.id), "Request cancelled")} />)}
         </div>
       )}
       {tab === "history" && (
-        <div className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.orders.filter((order) => order.status !== "requested").map((order) => <OrderCard key={order.id} order={order} today={data.today} />)}
         </div>
       )}
       {tab === "stock" && (
-        <div className="space-y-3">
-          <p className="text-sm text-white/45">PT sessions and diet plans are services, so only protein has stock.</p>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <p className="col-span-full text-sm text-white/45">PT sessions and diet plans are services, so only protein has stock.</p>
           {data.products.filter((product) => product.trackStock).map((product) => {
             const stock = product.stock ?? 0;
             return (
@@ -118,7 +118,7 @@ function OrderCard({ order, today, pending = false, onDone, onCancel }: { order:
       </div>
       {onDone && onCancel && (
         <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-          <button type="button" disabled={pending} onClick={onDone} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#d6ff3f] py-3 font-black text-black disabled:opacity-40"><Check size={16} /> Mark done</button>
+          <button type="button" disabled={pending} onClick={onDone} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand py-3 font-black text-on-brand disabled:opacity-40"><Check size={16} /> Mark done</button>
           <button type="button" aria-label={`Cancel request: ${title} for ${order.memberName}`} disabled={pending} onClick={onCancel} className="inline-flex items-center gap-1 rounded-2xl border border-rose-400/40 px-4 py-3 font-bold text-rose-300"><X size={16} /> Cancel</button>
         </div>
       )}

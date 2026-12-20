@@ -1,7 +1,15 @@
 import type { AppState, Session } from "./types";
+import type { Brand } from "./theme";
 import { ApiError, accessToken } from "./supabase";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+let gymSlug: string | null = null;
+
+/** The gym address the app is open at; the API refuses data for a gym it does not serve. */
+export function setGymSlug(slug: string | null) {
+  gymSlug = slug;
+}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await accessToken();
@@ -13,6 +21,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(gymSlug ? { "x-gym-slug": gymSlug } : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -27,6 +36,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const request = (path: string, init?: RequestInit) => call<AppState>(path, init);
 
 export const api = {
+  brand: (slug?: string) => call<Brand>(`/api/brand${slug ? `/${encodeURIComponent(slug)}` : ""}`),
   session: () => call<Session>("/api/session"),
   health: () => call<{ ok: boolean; auth: boolean; mail?: boolean }>("/api/health"),
   state: () => request("/api/state"),

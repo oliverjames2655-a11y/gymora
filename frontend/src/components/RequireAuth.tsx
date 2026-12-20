@@ -7,7 +7,7 @@ import { Logo } from "./ui";
 
 function AuthSplash({ label }: { label: string }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#0b0d10]">
+    <div className="grid min-h-dvh place-items-center bg-surface-0">
       <div className="flex flex-col items-center gap-3">
         <Logo />
         <p className="animate-pulse text-sm text-white/45">{label}</p>

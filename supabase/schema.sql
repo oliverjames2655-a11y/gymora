@@ -7,7 +7,7 @@ create extension if not exists pgcrypto;
 create table if not exists members (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  phone text not null unique,
+  phone text not null,
   email text,
   gender text not null check (gender in ('male', 'female')),
   joined_on date not null,
@@ -190,8 +190,32 @@ alter table vendor_activity enable row level security;
 -- provisions them; seeded email addresses alone do not grant any access.
 alter table members add column if not exists auth_user_id uuid references auth.users(id) on delete set null;
 alter table gym_staff add column if not exists auth_user_id uuid references auth.users(id) on delete set null;
+-- Which gym a staff login runs. Null = the live gym (rows from before multi-gym).
+alter table gym_staff add column if not exists gym_id uuid references gyms(id) on delete cascade;
 alter table vendor_users add column if not exists auth_user_id uuid references auth.users(id) on delete set null;
 
 create unique index if not exists members_auth_user_idx on members (auth_user_id);
 create unique index if not exists gym_staff_auth_user_idx on gym_staff (auth_user_id);
 create unique index if not exists vendor_users_auth_user_idx on vendor_users (auth_user_id);
+
+-- Gym white labeling (same as supabase/branding-migration.sql).
+alter table gyms add column if not exists slug text;
+alter table gyms add column if not exists logo text;
+alter table gyms add column if not exists primary_color text not null default '#d6ff3f';
+alter table gyms add column if not exists secondary_color text not null default '#38bdf8';
+alter table gyms add column if not exists surface text not null default 'zinc';
+create unique index if not exists gyms_slug_idx on gyms (slug);
+
+-- Per-gym data (same as supabase/gym-data-migration.sql). Null gym_id = the live gym.
+alter table members  add column if not exists gym_id uuid references gyms(id);
+alter table payments add column if not exists gym_id uuid references gyms(id);
+alter table checkins add column if not exists gym_id uuid references gyms(id);
+alter table products add column if not exists gym_id uuid references gyms(id);
+alter table orders   add column if not exists gym_id uuid references gyms(id);
+alter table members drop constraint if exists members_phone_key;
+create unique index if not exists members_gym_phone_idx on members (gym_id, phone);
+create index if not exists members_gym_idx  on members (gym_id);
+create index if not exists payments_gym_idx on payments (gym_id);
+create index if not exists checkins_gym_idx on checkins (gym_id, at desc);
+create index if not exists products_gym_idx on products (gym_id);
+create index if not exists orders_gym_idx   on orders (gym_id);

@@ -30,14 +30,16 @@ export function vendorRouter(vendorStore, gymStore, auth) {
     const [vdb, gymDb] = await Promise.all([vendorStore.snapshot(), gymStore.snapshot()]);
     const fresh = vdb.vendorUsers.find((user) => user.id === actor.id && user.status === "active");
     if (!fresh) throw new HttpError(403, "This account no longer has vendor access.");
-    return { ...buildVendorState(vdb, gymDb, fresh, vendorStore.mode), auth: auth.enabled };
+    const live = vdb.gyms.find((gym) => gym.live);
+    const gymUsers = (await auth.listGymStaff()).map((user) => ({ ...user, gymId: user.gymId ?? live?.id ?? null, roleLabel: actions.GYM_ROLES[user.role] ?? user.role }));
+    return { ...buildVendorState(vdb, gymDb, fresh, vendorStore.mode), auth: auth.enabled, gymUsers };
   }
 
   const mutate = (fn) => async (req, res, next) => {
     try {
       const actor = await actorFor(req, true);
-      await fn(actor, req);
-      res.json(await state(actor));
+      const extra = await fn(actor, req);
+      res.json({ ...(await state(actor)), ...(extra && typeof extra === "object" ? extra : {}) });
     } catch (error) {
       next(error);
     }
@@ -52,7 +54,8 @@ export function vendorRouter(vendorStore, gymStore, auth) {
   });
 
   const body = (req) => req.body ?? {};
-  router.post("/gyms", mutate((actor, req) => actions.onboardGym(vendorStore, actor, body(req))));
+  router.post("/gyms", mutate((actor, req) => actions.onboardGym(vendorStore, actor, body(req), auth)));
+  router.post("/gyms/:id/users", mutate((actor, req) => actions.addGymUser(vendorStore, actor, req.params.id, body(req), auth)));
   router.patch("/gyms/:id", mutate((actor, req) => actions.updateGym(vendorStore, actor, req.params.id, body(req))));
   router.post("/gyms/:id/plan", mutate((actor, req) => actions.changePlan(vendorStore, actor, req.params.id, body(req))));
   router.post("/gyms/:id/renew", mutate((actor, req) => actions.renew(vendorStore, actor, req.params.id, body(req))));

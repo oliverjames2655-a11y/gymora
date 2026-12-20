@@ -1,8 +1,10 @@
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import { addDays, karachiDateKey } from "../dates.js";
 import { HttpError } from "../errors.js";
 import { normalizePhone } from "../actions.js";
 import { CYCLES, INVOICE_METHODS, ROLES, termPrice } from "./catalog.js";
+import { brandingPatch, slugOf } from "./branding.js";
+import { mailConfigured, sendGymUserWelcome } from "../mail.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
@@ -71,7 +73,7 @@ function liveTerms(vdb, gymId, today) {
   return vdb.subscriptions.filter((term) => term.gymId === gymId && term.status === "active" && term.endsOn >= today);
 }
 
-export async function onboardGym(store, actor, input) {
+export async function onboardGym(store, actor, input, auth) {
   need(actor, "gyms");
   const name = clean(input.name);
   if (name.length < 2) throw new HttpError(400, "Enter the gym name.");
@@ -81,8 +83,11 @@ export async function onboardGym(store, actor, input) {
   if (ownerName.length < 2) throw new HttpError(400, "Enter the owner's name.");
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, "Enter a mobile like 0300-1234567.");
-  const email = clean(input.email);
-  if (email && !EMAIL.test(email)) throw new HttpError(400, "That email does not look right.");
+  const email = clean(input.email).toLowerCase();
+  if (!EMAIL.test(email)) throw new HttpError(400, "Enter the owner's email. Their super admin login is sent there.");
+  if (auth?.enabled && (await auth.listGymStaff()).some((user) => user.email.toLowerCase() === email)) {
+    throw new HttpError(400, "This email is already a user of another gym. Use a different email.");
+  }
   const branches = Number(input.branches || 1);
   if (!Number.isInteger(branches) || branches < 1 || branches > 50) throw new HttpError(400, "Branches must be between 1 and 50.");
   const vdb = await store.snapshot();
@@ -94,13 +99,14 @@ export async function onboardGym(store, actor, input) {
     throw new HttpError(400, `${name} in ${city} is already a customer.`);
   }
   const manager = vdb.vendorUsers.find((user) => user.id === input.accountManagerId && user.status === "active");
+  const branding = brandingPatch({ ...input, name }, vdb, null, { creating: true });
   const gym = {
     id: randomUUID(),
     name,
     city,
     ownerName,
     phone,
-    email: email || null,
+    email,
     branches,
     status: cycle === "trial" ? "trial" : "active",
     live: false,
@@ -110,11 +116,52 @@ export async function onboardGym(store, actor, input) {
     cancelReason: null,
     cancelledAt: null,
     suspendedAt: null,
+    ...branding,
   };
   await store.insert("gyms", gym);
   await startTerm(store, actor, gym, plan, cycle, karachiDateKey(), paidFrom(input));
   await log(store, actor, gym.id, "gym.onboard", `Onboarded ${name} on ${plan.name} (${CYCLES[cycle].label.toLowerCase()})`);
-  return gym.id;
+  if (!auth?.enabled) return { notice: "Gym created. Demo mode has no sign-in, so no super admin login was made." };
+  // The gym is saved already; a login or mail failure is reported, never rolled back.
+  try {
+    return await addGymUser(store, actor, gym.id, { name: ownerName, email, role: "owner" }, auth);
+  } catch (error) {
+    return { notice: `Gym created, but the super admin login failed: ${error.message} Add it again from the gym's Users panel.` };
+  }
+}
+
+export const GYM_ROLES = { owner: "Super admin", desk: "Front desk" };
+
+export function generatePassword() {
+  return randomBytes(9).toString("base64url"); // 12 characters, 72 bits
+}
+
+export async function addGymUser(store, actor, gymId, input, auth) {
+  need(actor, "gyms");
+  if (!auth?.enabled) throw new HttpError(400, "Gym logins need Supabase sign-in. Set SUPABASE_URL in backend/.env.");
+  const vdb = await store.snapshot();
+  const gym = findGym(vdb, gymId);
+  const name = clean(input.name);
+  if (name.length < 2) throw new HttpError(400, "Enter the full name.");
+  const email = clean(input.email).toLowerCase();
+  if (!EMAIL.test(email)) throw new HttpError(400, "Enter a valid email.");
+  if (!Object.hasOwn(GYM_ROLES, input.role)) throw new HttpError(400, "Pick a role.");
+  if ((await auth.listGymStaff()).some((user) => user.email.toLowerCase() === email)) throw new HttpError(400, "This email is already a gym user.");
+  const password = generatePassword();
+  const login = await auth.createLogin(email, password);
+  await auth.addGymStaff({ gymId: gym.id, name, email, role: input.role, authUserId: login.id });
+  const roleLabel = GYM_ROLES[input.role];
+  await log(store, actor, gym.id, "gym.user", `Added ${name} (${email}) as ${roleLabel}`);
+  if (!mailConfigured()) {
+    return { notice: `${name} added, but no email went out: set GYMORA_SMTP_USER and GYMORA_SMTP_PASS in backend/.env.` };
+  }
+  try {
+    await sendGymUserWelcome({ gymName: gym.name, slug: slugOf(gym), name, email, roleLabel, password: login.existing ? null : password });
+  } catch (error) {
+    console.error(error);
+    return { notice: `${name} added, but the login email failed: ${error.message}` };
+  }
+  return { notice: null, mailed: email };
 }
 
 function paidFrom(input) {
@@ -151,8 +198,8 @@ export async function updateGym(store, actor, gymId, input) {
   }
   if (input.email !== undefined) {
     const email = clean(input.email);
-    if (email && !EMAIL.test(email)) throw new HttpError(400, "That email does not look right.");
-    if ((email || null) !== gym.email) (patch.email = email || null), changes.push("email");
+    if (!EMAIL.test(email)) throw new HttpError(400, "Enter a valid owner email.");
+    if (email !== gym.email) (patch.email = email), changes.push("email");
   }
   if (input.branches !== undefined) {
     const branches = Number(input.branches);
@@ -163,6 +210,10 @@ export async function updateGym(store, actor, gymId, input) {
     const manager = vdb.vendorUsers.find((user) => user.id === input.accountManagerId && user.status === "active");
     if (!manager) throw new HttpError(400, "Pick an active team member.");
     if (manager.id !== gym.accountManagerId) (patch.accountManagerId = manager.id), changes.push(`account manager to ${manager.name}`);
+  }
+  const branding = brandingPatch(input, vdb, gym.id);
+  for (const [key, value] of Object.entries(branding)) {
+    if (value !== (gym[key] ?? null)) (patch[key] = value), changes.push(key === "slug" ? `address to /${value}` : key === "logo" ? "logo" : "theme");
   }
   if (!changes.length) return;
   await store.update("gyms", gym.id, patch);

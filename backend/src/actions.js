@@ -68,7 +68,7 @@ export async function addMember(store, input, auth, ctx) {
     createdAt: new Date().toISOString(),
   });
   if (auth?.enabled) {
-    return { mail: await notifyMemberLogin(store, ctx?.vendorStore, { name, email, password: String(input.password ?? "") }) };
+    return { mail: await notifyMemberLogin(store, ctx?.vendorStore, { name, email, password: String(input.password ?? "") }, ctx?.gymId) };
   }
 }
 
@@ -210,5 +210,5 @@ export async function grantMemberLogin(store, memberId, input, auth, ctx) {
   }
   const login = await auth.createLogin(email, password, { mustBeNew: true });
   await store.updateMember(member.id, { email, authUserId: login.id });
-  return { mail: await notifyMemberLogin(store, ctx?.vendorStore, { name: member.name, email, password }) };
+  return { mail: await notifyMemberLogin(store, ctx?.vendorStore, { name: member.name, email, password }, ctx?.gymId) };
 }

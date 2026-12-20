@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { addDays, atKarachi, diffDays, karachiDateKey, lastMonths, monthEnd } from "../dates.js";
 import { CYCLES, DEFAULT_PLANS, INVOICE_METHODS, termPrice } from "./catalog.js";
+import { BRAND_DEFAULTS, slugify } from "./branding.js";
 
 const USERS = [
   ["owner", "Huzaifa", "huzaifa@gympulse.pk", "owner"],
@@ -101,6 +102,9 @@ export function buildVendorSeed() {
       cancelReason: spec.reason ?? null,
       cancelledAt: cancelDate ? atKarachi(cancelDate, 16, 20) : null,
       suspendedAt: spec.suspendedAgo != null ? atKarachi(addDays(today, -spec.suspendedAgo), 12, 0) : null,
+      ...BRAND_DEFAULTS,
+      slug: slugify(spec.name),
+      logo: null,
     });
 
     const [firstPlan, firstCycle] = spec.segs[0];

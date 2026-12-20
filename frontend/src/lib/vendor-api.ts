@@ -43,6 +43,7 @@ export const vendorApi = {
   suspend: (id: string, body: unknown) => send("POST", `/gyms/${id}/suspend`, body),
   reactivate: (id: string) => send("POST", `/gyms/${id}/reactivate`),
   cancel: (id: string, body: unknown) => send("POST", `/gyms/${id}/cancel`, body),
+  addGymUser: (id: string, body: unknown) => send("POST", `/gyms/${id}/users`, body),
   addNote: (id: string, text: string) => send("POST", `/gyms/${id}/notes`, { text }),
   payInvoice: (id: string, method: string) => send("POST", `/invoices/${id}/pay`, { method }),
   voidInvoice: (id: string) => send("POST", `/invoices/${id}/void`),

@@ -9,6 +9,7 @@ import { createAuth } from "./auth.js";
 import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
 import { createVendorStore } from "./vendor/store.js";
 import { licenseFor } from "./vendor/state.js";
+import { publicBrand, slugOf } from "./vendor/branding.js";
 import { vendorRouter } from "./vendor/routes.js";
 import { mailConfigured } from "./mail.js";
 
@@ -21,7 +22,7 @@ const vendorStore = await createVendorStore();
 const app = express();
 const origins = (process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:3001").split(",").map((origin) => origin.trim()).filter(Boolean);
 app.use(cors({ origin: origins }));
-app.use(express.json());
+app.use(express.json({ limit: "1mb" })); // room for a base64 gym logo
 
 app.use(async (req, _res, next) => {
   try {
@@ -34,13 +35,37 @@ app.use(async (req, _res, next) => {
 
 app.use("/api/vendor", vendorRouter(vendorStore, store, auth));
 
-async function gymAccess(req, db) {
+// Public branding for a gym's login screen and theme. No contact details.
+app.get("/api/brand/:slug?", async (req, res, next) => {
+  try {
+    const vdb = await vendorStore.snapshot();
+    const slug = String(req.params.slug ?? "").toLowerCase();
+    const gym = slug ? vdb.gyms.find((item) => slugOf(item) === slug) : vdb.gyms.find((item) => item.live);
+    if (!gym) throw new HttpError(404, "No gym lives at this address.");
+    res.json(publicBrand(gym));
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** The gym whose address the app is open at (x-gym-slug), or the live gym for old links. */
+async function gymOf(req) {
+  const vdb = await vendorStore.snapshot();
+  const slug = String(req.get("x-gym-slug") ?? "").toLowerCase();
+  const gym = slug ? vdb.gyms.find((item) => slugOf(item) === slug) : vdb.gyms.find((item) => item.live);
+  if (!gym) throw new HttpError(404, "No gym lives at this address.");
+  return { gym, vdb, gymStore: store.forGym(gym) };
+}
+
+async function gymAccess(req, gym, gymStore) {
   if (!auth.enabled) return { kind: "staff", demo: true };
   if (!req.user) throw new HttpError(401, "Sign in first.");
-  if (await auth.isGymStaff(req.user.id)) return { kind: "staff" };
-  const member = db.members.find((item) => item.authUserId === req.user.id);
+  const staff = await auth.staffOf(req.user.id);
+  // Staff rows without a gym id belong to the live gym. Users of other gyms never see this gym's data.
+  if (staff && (staff.gymId ? staff.gymId === gym.id : gym.live)) return { kind: "staff" };
+  const member = (await gymStore.snapshot()).members.find((item) => item.authUserId === req.user.id);
   if (member) return { kind: "member", memberId: member.id };
-  throw new HttpError(403, "This account is not linked to the gym.");
+  throw new HttpError(403, "This account is not linked to this gym.");
 }
 
 function scoped(state, access) {
@@ -60,11 +85,11 @@ function scoped(state, access) {
   };
 }
 
-async function respond(res, access, extra) {
-  const [db, vdb] = await Promise.all([store.snapshot(), vendorStore.snapshot()]);
+async function respond(res, { gym, gymStore }, access, extra) {
+  const [db, vdb] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot()]);
   res.json({
-    ...scoped(buildState(db, store.mode), access),
-    license: licenseFor(vdb),
+    ...scoped(buildState(db, gymStore.mode), access),
+    license: licenseFor(vdb, gym.id),
     ...(extra && typeof extra === "object" ? extra : {}),
   });
 }
@@ -79,13 +104,14 @@ function selfOrStaff(access, memberId) {
 
 const gymRoute = (fn) => async (req, res, next) => {
   try {
-    const access = await gymAccess(req, await store.snapshot());
+    const ctx = await gymOf(req);
+    const access = await gymAccess(req, ctx.gym, ctx.gymStore);
     if (req.method === "POST") {
-      const license = licenseFor(await vendorStore.snapshot());
+      const license = licenseFor(ctx.vdb, ctx.gym.id);
       if (license?.blocked) throw new HttpError(403, `This gym's Gymora license is ${license.status}. Contact Gymora support.`);
     }
-    const extra = await fn(req, access);
-    await respond(res, access, extra);
+    const extra = await fn(req, access, ctx);
+    await respond(res, ctx, access, extra);
   } catch (error) {
     next(error);
   }
@@ -102,11 +128,16 @@ app.get("/api/session", async (req, res, next) => {
     const [db, vdb] = await Promise.all([store.snapshot(), vendorStore.snapshot()]);
     const vendor = vdb.vendorUsers.find((user) => user.authUserId === req.user.id && user.status === "active");
     const member = db.members.find((item) => item.authUserId === req.user.id);
+    const staff = await auth.staffOf(req.user.id);
+    // A member opens their own gym's address; staff without a gym id belong to the live gym.
+    const homeGymId = staff ? staff.gymId : member?.gymId;
+    const staffGym = homeGymId ? vdb.gyms.find((gym) => gym.id === homeGymId) : null;
     res.json({
       auth: true,
       email: req.user.email,
       vendor: vendor ? { id: vendor.id, name: vendor.name, role: vendor.role } : null,
-      staff: await auth.isGymStaff(req.user.id),
+      staff: Boolean(staff),
+      gymSlug: staffGym ? slugOf(staffGym) : null,
       member: member ? { id: member.id, name: member.name } : null,
     });
   } catch (error) {
@@ -118,58 +149,59 @@ app.get("/api/state", gymRoute(async () => {}));
 
 app.get("/api/gate", async (req, res, next) => {
   try {
-    staffOnly(await gymAccess(req, await store.snapshot()));
+    const { gym, gymStore } = await gymOf(req);
+    staffOnly(await gymAccess(req, gym, gymStore));
     res.json(currentGate());
   } catch (error) {
     next(error);
   }
 });
 
-app.post("/api/members", gymRoute(async (req, access) => {
+app.post("/api/members", gymRoute(async (req, access, { gym, gymStore }) => {
   staffOnly(access);
-  return addMember(store, req.body ?? {}, auth, { vendorStore });
+  return addMember(gymStore, req.body ?? {}, auth, { vendorStore, gymId: gym.id });
 }));
 
-app.post("/api/members/:id/login", gymRoute(async (req, access) => {
+app.post("/api/members/:id/login", gymRoute(async (req, access, { gym, gymStore }) => {
   staffOnly(access);
-  return grantMemberLogin(store, req.params.id, req.body ?? {}, auth, { vendorStore });
+  return grantMemberLogin(gymStore, req.params.id, req.body ?? {}, auth, { vendorStore, gymId: gym.id });
 }));
 
-app.post("/api/members/:id/renew", gymRoute(async (req, access) => {
+app.post("/api/members/:id/renew", gymRoute(async (req, access, { gymStore }) => {
   staffOnly(access);
-  await renewMember(store, req.params.id, req.body ?? {});
+  await renewMember(gymStore, req.params.id, req.body ?? {});
 }));
 
 if (!auth.enabled) {
-  app.post("/api/members/:id/demo-pay", gymRoute(async (req) => {
-    await demoPay(store, req.params.id);
+  app.post("/api/members/:id/demo-pay", gymRoute(async (req, _access, { gymStore }) => {
+    await demoPay(gymStore, req.params.id);
   }));
 }
 
-app.post("/api/members/:id/checkin", gymRoute(async (req, access) => {
+app.post("/api/members/:id/checkin", gymRoute(async (req, access, { gymStore }) => {
   selfOrStaff(access, req.params.id);
   const body = access.kind === "member" ? { ...req.body, source: "qr" } : req.body ?? {};
-  await checkIn(store, req.params.id, body);
+  await checkIn(gymStore, req.params.id, body);
 }));
 
-app.post("/api/orders", gymRoute(async (req, access) => {
+app.post("/api/orders", gymRoute(async (req, access, { gymStore }) => {
   selfOrStaff(access, req.body?.memberId);
-  await createOrder(store, req.body ?? {});
+  await createOrder(gymStore, req.body ?? {});
 }));
 
-app.post("/api/orders/:id/done", gymRoute(async (req, access) => {
+app.post("/api/orders/:id/done", gymRoute(async (req, access, { gymStore }) => {
   staffOnly(access);
-  await finishOrder(store, req.params.id);
+  await finishOrder(gymStore, req.params.id);
 }));
 
-app.post("/api/orders/:id/cancel", gymRoute(async (req, access) => {
+app.post("/api/orders/:id/cancel", gymRoute(async (req, access, { gymStore }) => {
   staffOnly(access);
-  await cancelOrder(store, req.params.id);
+  await cancelOrder(gymStore, req.params.id);
 }));
 
-app.post("/api/products/:id/stock", gymRoute(async (req, access) => {
+app.post("/api/products/:id/stock", gymRoute(async (req, access, { gymStore }) => {
   staffOnly(access);
-  await adjustStock(store, req.params.id, req.body?.delta);
+  await adjustStock(gymStore, req.params.id, req.body?.delta);
 }));
 
 app.use((error, _req, res, _next) => {

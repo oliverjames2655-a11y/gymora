@@ -21,10 +21,10 @@ export default function ResetPasswordPage() {
   }, []);
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-[#0b0d10] px-5">
+    <main className="grid min-h-dvh place-items-center bg-surface-0 px-5">
       <div className="w-full max-w-[380px]">
         <div className="flex justify-center"><Logo /></div>
-        <div className="mt-8 rounded-3xl border border-white/10 bg-[#17191f] p-6">
+        <div className="mt-8 rounded-3xl border border-white/10 bg-surface-3 p-6">
           <h1 className="text-2xl font-black">Reset password</h1>
           {authEnabled && !updated && <form className="mt-5 space-y-4" onSubmit={async (event) => {
             event.preventDefault();
@@ -53,14 +53,14 @@ export default function ResetPasswordPage() {
           }}>
             <label className="block text-sm text-white/60">
               {recovery ? "New password" : "Email"}
-              <input key={String(recovery)} name={recovery ? "password" : "email"} type={recovery ? "password" : "email"} autoComplete={recovery ? "new-password" : "email"} required minLength={recovery ? 8 : undefined} onChange={(event) => setValue(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-[#0f1115] px-4 py-3 text-white" />
+              <input key={String(recovery)} name={recovery ? "password" : "email"} type={recovery ? "password" : "email"} autoComplete={recovery ? "new-password" : "email"} required minLength={recovery ? 8 : undefined} onChange={(event) => setValue(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-surface-1 px-4 py-3 text-white" />
             </label>
-            <button type="submit" disabled={busy} className="w-full rounded-2xl bg-[#d6ff3f] py-3.5 font-black text-black disabled:opacity-50">{busy ? "Please wait…" : recovery ? "Set password" : "Send reset link"}</button>
+            <button type="submit" disabled={busy} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-50">{busy ? "Please wait…" : recovery ? "Set password" : "Send reset link"}</button>
           </form>}
           {!authEnabled && <p className="mt-3 text-sm text-white/60">Password recovery is unavailable until Supabase is configured.</p>}
           {notice && <p role="status" className="mt-3 text-sm text-white/70">{notice}</p>}
           {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
-          <Link href="/login" className="mt-4 inline-block text-sm font-bold text-[#d6ff3f]">Back to sign in</Link>
+          <Link href="/login" className="mt-4 inline-block text-sm font-bold text-brand-ink">Back to sign in</Link>
         </div>
       </div>
     </main>

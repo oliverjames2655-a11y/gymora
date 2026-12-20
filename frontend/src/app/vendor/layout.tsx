@@ -13,7 +13,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   return (
     <RequireAuth portal="vendor">
       <VendorProvider>
-        <Suspense fallback={<div className="min-h-dvh bg-[#0b0d10]" />}>
+        <Suspense fallback={<div className="min-h-dvh bg-surface-0" />}>
           <VendorShell>{children}</VendorShell>
         </Suspense>
       </VendorProvider>

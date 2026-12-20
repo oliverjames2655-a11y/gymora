@@ -1,5 +1,5 @@
-import { GymApp } from "@/components/GymApp";
+import { LiveGymRedirect } from "@/components/LiveGymRedirect";
 
 export default function Home() {
-  return <GymApp />;
+  return <LiveGymRedirect />;
 }

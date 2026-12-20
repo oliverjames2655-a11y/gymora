@@ -125,7 +125,7 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
     <GymContext.Provider value={value}>
       {data?.license?.blocked ? <LicenseBlocked status={data.license.status} gymName={data.license.gymName} onRetry={refresh} /> : children}
       {toast && (
-        <div className={`fixed bottom-24 left-1/2 z-50 w-[min(100%-2rem,398px)] -translate-x-1/2 rounded-2xl px-4 py-3 text-center text-sm font-bold shadow-xl ${toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-[#d6ff3f] text-black"}`}>
+        <div className={`fixed bottom-24 left-1/2 z-50 w-[min(100%-2rem,398px)] -translate-x-1/2 rounded-2xl px-4 py-3 text-center text-sm font-bold shadow-xl ${toast.tone === "bad" ? "bg-rose-500 text-[#fff]" : "bg-brand text-on-brand"}`}>
           {toast.text}
         </div>
       )}
@@ -135,7 +135,7 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
 
 function LicenseBlocked({ status, gymName, onRetry }: { status: string; gymName: string; onRetry: () => Promise<void> }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#0b0d10] px-6">
+    <div className="grid min-h-dvh place-items-center bg-surface-0 px-6">
       <div className="w-full max-w-[380px] text-center">
         <div className="flex justify-center"><Logo /></div>
         <div className="mt-8 rounded-2xl border border-rose-400/30 bg-rose-400/[0.06] p-6">
@@ -144,7 +144,7 @@ function LicenseBlocked({ status, gymName, onRetry }: { status: string; gymName:
           <p className="mt-2 text-sm text-white/60">
             {status === "cancelled" ? "This gym's Gymora license has been cancelled." : "This gym's Gymora license is suspended, usually because of an unpaid invoice."} Contact Gymora support to restore access.
           </p>
-          <button type="button" onClick={() => void onRetry()} className="mt-5 w-full rounded-xl bg-[#d6ff3f] py-3 text-sm font-black text-black">Check again</button>
+          <button type="button" onClick={() => void onRetry()} className="mt-5 w-full rounded-xl bg-brand py-3 text-sm font-black text-on-brand">Check again</button>
         </div>
         <div className="mt-4 flex items-center justify-center gap-3">
           <SignOutButton />

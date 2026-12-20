@@ -9,7 +9,7 @@ import { Bars, Button, Empty, GymMark, HealthBadge, Kpi, Label, Panel, PanelHead
 import { OnboardGymModal } from "./modals";
 import { useVendor } from "./VendorProvider";
 
-const PLAN_COLORS: Record<string, string> = { starter: "#8b93a1", growth: "#7dd3fc", pro: "#d6ff3f" };
+const PLAN_COLORS: Record<string, string> = { starter: "#8b93a1", growth: "#7dd3fc", pro: "var(--brand)" };
 
 export function OverviewView() {
   const { data, can } = useVendor();
@@ -50,11 +50,11 @@ export function OverviewView() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
-          <PanelHead title="Our revenue" hint="MRR at month end and cash collected from gyms" action={<Link href="/vendor/billing" className="text-sm font-bold text-[#d6ff3f]">Billing →</Link>} />
+          <PanelHead title="Our revenue" hint="MRR at month end and cash collected from gyms" action={<Link href="/vendor/billing" className="text-sm font-bold text-brand-ink">Billing →</Link>} />
           <div className="grid gap-6 px-5 pt-4 pb-5 md:grid-cols-2">
             <div>
               <Label>MRR</Label>
-              <div className="mt-3"><Bars height={170} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "MRR", value: p.mrr, color: "#d6ff3f" }] }))} /></div>
+              <div className="mt-3"><Bars height={170} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "MRR", value: p.mrr, color: "var(--brand)" }] }))} /></div>
             </div>
             <div>
               <Label>Collected</Label>
@@ -64,7 +64,7 @@ export function OverviewView() {
         </Panel>
 
         <Panel>
-          <PanelHead title="Plan mix" hint={`${planTotal} gyms on a plan`} action={<Link href="/vendor/plans" className="text-sm font-bold text-[#d6ff3f]">Plans →</Link>} />
+          <PanelHead title="Plan mix" hint={`${planTotal} gyms on a plan`} action={<Link href="/vendor/plans" className="text-sm font-bold text-brand-ink">Plans →</Link>} />
           <div className="px-5 pt-5 pb-5">
             <div className="flex h-3 overflow-hidden rounded-full bg-white/8">
               {data.plans.map((p) => <div key={p.id} style={{ width: `${(p.gymCount / planTotal) * 100}%`, background: PLAN_COLORS[p.id] ?? "#888" }} />)}
@@ -98,13 +98,13 @@ export function OverviewView() {
           hint="What our gyms earned from memberships and their store, by month"
           action={
             <div className="flex gap-4 text-xs text-white/55">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#d6ff3f]" />Memberships</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />Memberships</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-violet-400" />Store</span>
             </div>
           }
         />
         <div className="grid gap-6 px-5 pt-4 pb-5 lg:grid-cols-[1fr_280px]">
-          <Bars height={200} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "Memberships", value: p.membership, color: "#d6ff3f" }, { name: "Store", value: p.store, color: "#a78bfa" }] }))} />
+          <Bars height={200} points={series.map((p) => ({ label: monthShort(p.month), values: [{ name: "Memberships", value: p.membership, color: "var(--brand)" }, { name: "Store", value: p.store, color: "#a78bfa" }] }))} />
           <div className="grid content-start gap-3">
             <div className="rounded-xl bg-white/[0.04] p-4"><Label>This month</Label><p className="mt-2 text-2xl font-black">{rs(totals.gymSalesThisMonth)}</p><p className="mt-1 text-xs text-white/45">Month to date · last month {rsShort(totals.gymSalesLastMonth)}</p></div>
             <div className="grid grid-cols-2 gap-3">
@@ -118,7 +118,7 @@ export function OverviewView() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
-          <PanelHead title="Needs attention" hint="Overdue, inactive, lapsed or about to renew" action={<Link href="/vendor/gyms?health=attention" className="text-sm font-bold text-[#d6ff3f]">All →</Link>} />
+          <PanelHead title="Needs attention" hint="Overdue, inactive, lapsed or about to renew" action={<Link href="/vendor/gyms?health=attention" className="text-sm font-bold text-brand-ink">All →</Link>} />
           {attention.length === 0 ? (
             <Empty>Every gym looks healthy.</Empty>
           ) : (
@@ -126,7 +126,7 @@ export function OverviewView() {
               {attention.slice(0, 7).map((g) => (
                 <li key={g.id}>
                   <Link href={`/vendor/gyms/${g.id}`} className="flex items-center gap-4 px-5 py-3.5 transition hover:bg-white/[0.03]">
-                    <GymMark name={g.name} size={38} />
+                    <GymMark name={g.name} logo={g.brand.logo} size={38} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2"><p className="truncate font-bold">{g.name}</p><StatusBadge status={g.displayStatus} /></div>
                       <p className="truncate text-sm text-white/50">{g.reasons.join(" · ")}</p>
@@ -173,7 +173,7 @@ export function OverviewView() {
                   <span className="text-sm font-black text-white/35">{i + 1}</span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2"><p className="truncate font-bold">{g.name}</p><PlanChip name={g.planName} /><span className="text-xs text-white/40">{g.city}</span></div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-[#d6ff3f]" style={{ width: `${(g.salesThisMonth / topMax) * 100}%` }} /></div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-brand" style={{ width: `${(g.salesThisMonth / topMax) * 100}%` }} /></div>
                   </div>
                   <span className="text-right font-black">{rsShort(g.salesThisMonth)}</span>
                 </Link>
@@ -183,7 +183,7 @@ export function OverviewView() {
         </Panel>
 
         <Panel>
-          <PanelHead title="Recent activity" action={<Link href="/vendor/activity" className="text-sm font-bold text-[#d6ff3f]">All →</Link>} />
+          <PanelHead title="Recent activity" action={<Link href="/vendor/activity" className="text-sm font-bold text-brand-ink">All →</Link>} />
           <ul className="mt-3 space-y-4 px-5 pb-5">
             {data.activity.slice(0, 6).map((a) => (
               <li key={a.id} className="text-sm">

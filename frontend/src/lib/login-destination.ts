@@ -9,8 +9,16 @@ function isVendorPath(path: string) {
   return path === "/vendor" || path.startsWith("/vendor/");
 }
 
+const NOT_GYMS = new Set(["login", "vendor", "reset-password", "api", "check-in", "gate"]);
+
+/** The gym slug in a gym-app path like /iron-republic/check-in, or null. */
+export function gymSlugOf(path: string) {
+  const match = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:check-in|gate))?\/?$/.exec(path);
+  return match && !NOT_GYMS.has(match[1]) ? match[1] : null;
+}
+
 function isGymPath(path: string, staff: boolean) {
-  return path === "/" || path === "/check-in" || (path === "/gate" && staff);
+  return path === "/" || (gymSlugOf(path) !== null && (staff || !/\/gate\/?$/.test(path)));
 }
 
 export function loginDestination(next: string | null, session: Session) {
@@ -26,7 +34,7 @@ export function loginDestination(next: string | null, session: Session) {
   }
   if (gym) {
     if (url && isGymPath(path, Boolean(session.staff))) return `${path}${rest}`;
-    return "/";
+    return session.gymSlug ? `/${session.gymSlug}` : "/";
   }
   return null;
 }

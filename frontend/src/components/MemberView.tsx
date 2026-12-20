@@ -23,9 +23,9 @@ export function MemberView() {
   return (
     <div className="space-y-4">
       {!isMember && (
-        <label className="block">
+        <label className="block lg:max-w-md">
           <span className="sr-only">Member</span>
-          <select value={member.id} onChange={(event) => setMemberId(event.target.value)} className="w-full rounded-2xl border border-white/10 bg-[#1c1f26] px-4 py-3 font-semibold outline-none">
+          <select value={member.id} onChange={(event) => setMemberId(event.target.value)} className="w-full rounded-2xl border border-white/10 bg-surface-4 px-4 py-3 font-semibold outline-none">
             {data.members.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name} · {item.status === "expired" ? "expired" : item.status === "active" ? "active" : `${item.daysLeft}d left`}
@@ -39,6 +39,7 @@ export function MemberView() {
         <>
           <p className="text-white/55">Assalam o Alaikum,</p>
           <h1 className="-mt-3 text-4xl font-black">{member.firstName}</h1>
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
           <Card className="p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm text-white/55">{member.planLabel} membership</p>
@@ -50,8 +51,9 @@ export function MemberView() {
             </div>
             <p className="mt-2 text-sm text-white/50">Valid until <span className="font-semibold text-white">{longDate(member.endsOn)}</span></p>
           </Card>
+          <div className="space-y-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-2xl lg:border lg:border-white/10 lg:bg-surface-3 lg:p-8">
           <div className="grid place-items-center py-2">
-            <div className="grid h-52 w-52 place-items-center rounded-full bg-[#d6ff3f] text-center text-black">
+            <div className="grid h-52 w-52 place-items-center rounded-full bg-brand text-center text-on-brand">
               <div>
                 <QrCode className="mx-auto mb-1" />
                 <p className="text-2xl leading-tight font-black">Scan the gate QR</p>
@@ -61,6 +63,7 @@ export function MemberView() {
           </div>
           <p className="text-center text-sm text-white/50">Point your camera at the code on the gate screen and tap the link. One check-in per day.</p>
           <p className="text-center text-sm font-semibold text-white/70">{data.gymQuiet ? "Gym is quiet right now" : "Gym is busy right now"}</p>
+          </div>
           <Card className="p-4">
             <p className="text-sm text-white/45">Weekly streak</p>
             <p className="text-4xl font-black">{member.streakWeeks} <span className="text-base font-semibold text-white/45">weeks</span></p>
@@ -78,6 +81,7 @@ export function MemberView() {
             <Card className="p-4"><p className="text-3xl font-black">{member.visitsThisMonth}</p><p className="text-sm text-white/45">visits this month</p></Card>
             <Card className="p-4"><p className="text-3xl font-black">{member.visits30}</p><p className="text-sm text-white/45">last 30 days</p></Card>
           </div>
+          </div>
         </>
       )}
 
@@ -85,8 +89,12 @@ export function MemberView() {
         <>
           <h1 className="text-4xl font-black">My visits</h1>
           <p className="text-white/50">{member.visitsThisMonth} this month · {member.streakWeeks}-week streak</p>
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+          <div className="space-y-4">
           <SectionLabel>Last 6 weeks</SectionLabel>
           <Calendar today={data.today} dates={member.visitDates} />
+          </div>
+          <div className="space-y-4">
           <SectionLabel>Check-ins</SectionLabel>
           <Card className="divide-y divide-white/8">
             {member.recentVisits.length === 0 && <p className="p-4 text-sm text-white/40">No check-ins yet.</p>}
@@ -97,6 +105,8 @@ export function MemberView() {
               </div>
             ))}
           </Card>
+          </div>
+          </div>
         </>
       )}
 
@@ -107,11 +117,12 @@ export function MemberView() {
           {(["pt", "diet", "protein"] as const).map((category) => (
             <section key={category} className="space-y-2">
               <SectionLabel>{CATEGORY[category]}</SectionLabel>
+              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {data.products.filter((item) => item.category === category).map((item) => {
                 const soldOut = item.trackStock && (item.stock ?? 0) <= 0;
                 const low = item.trackStock && (item.stock ?? 0) > 0 && (item.stock ?? 0) <= 3;
                 return (
-                  <button type="button" key={item.id} disabled={soldOut} onClick={() => setProduct(item)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#17191f] p-3 text-left disabled:opacity-50">
+                  <button type="button" key={item.id} disabled={soldOut} onClick={() => setProduct(item)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-surface-3 p-3 text-left disabled:opacity-50">
                     <span className="text-2xl">{item.emoji}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">{item.name}</span>
@@ -126,11 +137,13 @@ export function MemberView() {
                   </button>
                 );
               })}
+              </div>
             </section>
           ))}
           <section className="space-y-2">
             <h2 className="text-lg font-black">My requests</h2>
             {mine.length === 0 && <p className="text-sm text-white/40">No requests yet.</p>}
+            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             {mine.map((order) => (
               <Card key={order.id} className="flex items-center justify-between p-3 text-sm">
                 <span>
@@ -140,6 +153,7 @@ export function MemberView() {
                 <span className="font-black">{rs(order.amount)}</span>
               </Card>
             ))}
+            </div>
           </section>
           {product && <RequestSheet product={product} memberId={member.id} onClose={() => setProduct(null)} />}
         </>
@@ -154,6 +168,8 @@ export function MemberView() {
               <StatusPill status={member.status} />
             </div>
           </div>
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+          <div className="space-y-4">
           <Card className="divide-y divide-white/8 text-sm">
             <Line label="Plan" value={member.planLabel} />
             <Line label="Valid until" value={longDate(member.endsOn)} />
@@ -165,11 +181,13 @@ export function MemberView() {
             type="button"
             disabled={pending}
             onClick={() => run(() => api.demoPay(member.id), "30 days added. No real charge.")}
-            className="w-full rounded-2xl bg-[#d6ff3f] py-4 font-black text-black disabled:opacity-40"
+            className="w-full rounded-2xl bg-brand py-4 font-black text-on-brand disabled:opacity-40"
           >
             Pay Now · add 30 days
           </button>
           <p className="text-center text-xs text-white/40">Demo mock: no real money is charged. {daysLabel(member.daysLeft)}</p></>}
+          </div>
+          <div className="space-y-4">
           <SectionLabel>Payment history</SectionLabel>
           <div className="space-y-2">
             {payments.map((payment) => (
@@ -181,6 +199,8 @@ export function MemberView() {
                 <span className="font-black">{rs(payment.amount)}</span>
               </Card>
             ))}
+          </div>
+          </div>
           </div>
         </>
       )}
@@ -207,15 +227,15 @@ function Calendar({ today, dates }: { today: string; dates: string[] }) {
           const visited = set.has(date);
           const isToday = date === today;
           return (
-            <span key={date} className={`grid h-9 place-items-center rounded-xl text-xs font-bold ${visited ? "bg-[#3b82f6] text-white" : "bg-white/5 text-white/35"} ${isToday ? "ring-2 ring-[#d6ff3f]" : ""} ${future && !visited ? "opacity-40" : ""}`}>
+            <span key={date} className={`grid h-9 place-items-center rounded-xl text-xs font-bold ${visited ? "bg-brand-2 text-on-brand-2" : "bg-white/5 text-white/35"} ${isToday ? "ring-2 ring-brand" : ""} ${future && !visited ? "opacity-40" : ""}`}>
               {Number(date.slice(-2))}
             </span>
           );
         })}
       </div>
       <div className="mt-3 flex gap-4 text-xs text-white/50">
-        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-[#3b82f6]" /> Visited</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm ring-2 ring-[#d6ff3f]" /> Today</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-brand-2" /> Visited</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm ring-2 ring-brand" /> Today</span>
       </div>
     </Card>
   );

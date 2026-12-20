@@ -78,7 +78,7 @@ export function SubscriptionsView() {
           <Table head={["Gym", "Plan", "Cycle", "Started", "Ends", "Price", "Monthly value", "State", "Set up by"]}>
             {list.map((s) => (
               <tr key={s.id} className="hover:bg-white/[0.03]">
-                <td className="px-5 py-3"><Link href={`/vendor/gyms/${s.gymId}`} className="font-bold hover:text-[#d6ff3f]">{s.gymName}</Link></td>
+                <td className="px-5 py-3"><Link href={`/vendor/gyms/${s.gymId}`} className="font-bold hover:text-brand-ink">{s.gymName}</Link></td>
                 <td className="px-5 py-3"><PlanChip name={s.planName} /></td>
                 <td className="px-5 py-3 text-white/70">{s.cycleLabel}</td>
                 <td className="px-5 py-3 whitespace-nowrap text-white/70">{fullDate(s.startsOn)}</td>

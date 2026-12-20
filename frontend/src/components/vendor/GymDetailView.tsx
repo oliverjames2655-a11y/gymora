@@ -2,36 +2,66 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Ban, CalendarClock, Mail, MapPin, Pause, Pencil, Phone, Play, RefreshCw, Repeat, Send, Users } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, Mail, MapPin, Pause, Pencil, Phone, Play, RefreshCw, Repeat, Send, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { rs, waLink } from "@/lib/format";
 import { vendorApi } from "@/lib/vendor-api";
 import type { Gym, Invoice } from "@/lib/vendor-types";
 import { Bars, Button, Empty, Field, GymMark, HealthBadge, Input, InvoiceBadge, Kpi, Label, Meter, Modal, Panel, PanelHead, PlanChip, Select, StatusBadge, SubBadge, Table, Textarea, UsageTag, ago, dateOf, fullDate, monthShort, rsShort } from "./kit";
+import { BrandingFields, type BrandingForm } from "./BrandingFields";
 import { CancelModal, ChangePlanModal, PayInvoiceModal, RenewModal, SuspendModal } from "./modals";
 import { useVendor } from "./VendorProvider";
 
-type Dialog = "plan" | "renew" | "suspend" | "cancel" | "edit" | null;
+type Dialog = "plan" | "renew" | "suspend" | "cancel" | "edit" | "user" | null;
+
+function AddGymUserModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
+  const { run, pending } = useVendor();
+  const [form, setForm] = useState({ name: "", email: "", role: "desk" });
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await run(() => vendorApi.addGymUser(gym.id, form), `${form.name.trim()} added. Login emailed to ${form.email.trim()}`)) onClose();
+  };
+  return (
+    <Modal title={`Add a user to ${gym.name}`} hint="A password is generated and emailed to them from Gymora's mailbox." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Full name"><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} autoFocus placeholder="Ali Raza" required /></Field>
+        <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="ali@gym.pk" required /></Field>
+        <Field label="Role">
+          <Select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+            <option value="owner">Super admin</option>
+            <option value="desk">Front desk</option>
+          </Select>
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button tone="quiet" onClick={onClose}>Cancel</Button>
+          <Button tone="primary" type="submit" disabled={pending}>Add user</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function EditGymModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
   const { run, pending } = useVendor();
   const [form, setForm] = useState({ name: gym.name, city: gym.city, ownerName: gym.ownerName, phone: gym.phone, email: gym.email ?? "", branches: String(gym.branches) });
+  const [branding, setBranding] = useState<BrandingForm>({ slug: gym.brand.slug, logo: gym.brand.logo, primaryColor: gym.brand.primaryColor, secondaryColor: gym.brand.secondaryColor, surface: gym.brand.surface });
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await run(() => vendorApi.updateGym(gym.id, { ...form, branches: Number(form.branches) }), "Gym details saved")) onClose();
+    if (await run(() => vendorApi.updateGym(gym.id, { ...form, ...branding, branches: Number(form.branches) }), "Gym details saved")) onClose();
   };
   return (
-    <Modal title="Edit gym details" onClose={onClose} wide>
+    <Modal title="Edit gym details & branding" onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Gym name"><Input value={form.name} onChange={set("name")} /></Field>
           <Field label="City"><Input value={form.city} onChange={set("city")} /></Field>
           <Field label="Owner name"><Input value={form.ownerName} onChange={set("ownerName")} /></Field>
           <Field label="Owner mobile"><Input value={form.phone} onChange={set("phone")} /></Field>
-          <Field label="Email"><Input value={form.email} onChange={set("email")} type="email" /></Field>
+          <Field label="Email"><Input value={form.email} onChange={set("email")} type="email" required /></Field>
           <Field label="Branches"><Input value={form.branches} onChange={set("branches")} type="number" min={1} /></Field>
         </div>
+        <BrandingFields value={branding} name={form.name} onChange={(patch) => setBranding((b) => ({ ...b, ...patch }))} slugTouched onSlugTouched={() => {}} />
         <div className="flex justify-end gap-2">
           <Button tone="quiet" onClick={onClose}>Cancel</Button>
           <Button tone="primary" type="submit" disabled={pending}>Save</Button>
@@ -62,7 +92,7 @@ export function GymDetailView() {
     return (
       <Panel className="mx-auto max-w-lg p-8 text-center">
         <p className="font-bold">This gym does not exist.</p>
-        <Link href="/vendor/gyms" className="mt-3 inline-block text-sm font-bold text-[#d6ff3f]">Back to gyms</Link>
+        <Link href="/vendor/gyms" className="mt-3 inline-block text-sm font-bold text-brand-ink">Back to gyms</Link>
       </Panel>
     );
   }
@@ -70,6 +100,7 @@ export function GymDetailView() {
   const subs = data.subscriptions.filter((s) => s.gymId === gym.id);
   const invoices = data.invoices.filter((i) => i.gymId === gym.id);
   const timeline = data.activity.filter((a) => a.gymId === gym.id);
+  const gymUsers = data.gymUsers.filter((u) => u.gymId === gym.id);
   const prev = gym.stats[gym.stats.length - 2];
   const firstName = gym.ownerName.split(" ")[0];
   const reminder = gym.overdue
@@ -87,7 +118,7 @@ export function GymDetailView() {
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <GymMark name={gym.name} size={56} />
+          <GymMark name={gym.name} logo={gym.brand.logo} size={56} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-3xl font-black tracking-tight">{gym.name}</h1>
@@ -98,7 +129,8 @@ export function GymDetailView() {
               <span className="flex items-center gap-1"><MapPin size={14} />{gym.city}</span>
               <span>{gym.branches} branch{gym.branches === 1 ? "" : "es"}</span>
               <span>Customer since {dateOf(gym.createdAt)}</span>
-              {gym.live && <Link href="/" className="font-bold text-[#d6ff3f]">Connected to the demo gym app →</Link>}
+              <Link href={`/${gym.brand.slug}`} target="_blank" className="font-bold text-brand-ink">/{gym.brand.slug} ↗</Link>
+              {gym.live && <span className="font-bold text-white/60">Connected to the demo gym app</span>}
             </p>
           </div>
         </div>
@@ -142,13 +174,13 @@ export function GymDetailView() {
               hint="Memberships and store, last 6 months"
               action={
                 <div className="flex gap-4 text-xs text-white/55">
-                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#d6ff3f]" />Memberships</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />Memberships</span>
                   <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-violet-400" />Store</span>
                 </div>
               }
             />
             <div className="grid gap-6 px-5 pt-4 pb-5 md:grid-cols-[1fr_220px]">
-              <Bars height={180} points={gym.stats.map((s) => ({ label: monthShort(s.month), values: [{ name: "Memberships", value: s.membershipRevenue, color: "#d6ff3f" }, { name: "Store", value: s.storeRevenue, color: "#a78bfa" }] }))} />
+              <Bars height={180} points={gym.stats.map((s) => ({ label: monthShort(s.month), values: [{ name: "Memberships", value: s.membershipRevenue, color: "var(--brand)" }, { name: "Store", value: s.storeRevenue, color: "#a78bfa" }] }))} />
               <div>
                 <Label>Check-ins</Label>
                 <div className="mt-3"><Bars height={150} format={(n) => n.toLocaleString()} points={gym.stats.map((s) => ({ label: monthShort(s.month), values: [{ name: "Check-ins", value: s.checkins, color: "#7dd3fc" }] }))} /></div>
@@ -266,6 +298,24 @@ export function GymDetailView() {
           </Panel>
 
           <Panel>
+            <PanelHead
+              title="Gym users"
+              hint="People who sign in and manage this gym"
+              action={data.auth && can("gyms") && <Button tone="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setDialog("user")}><UserPlus size={14} />Add user</Button>}
+            />
+            {!data.auth ? <Empty>Gym logins need Supabase sign-in.</Empty> : gymUsers.length === 0 ? <Empty>No users yet.</Empty> : (
+              <ul className="mt-3 divide-y divide-white/[0.06] px-5 pb-3">
+                {gymUsers.map((u) => (
+                  <li key={u.id} className={`flex items-center justify-between gap-3 py-2.5 text-sm ${u.status === "disabled" ? "opacity-50" : ""}`}>
+                    <div className="min-w-0"><p className="truncate font-bold">{u.name}</p><p className="truncate text-xs text-white/45">{u.email}</p></div>
+                    <span className="shrink-0 rounded-full bg-white/8 px-2.5 py-1 text-[11px] font-bold text-white/70">{u.roleLabel}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel>
             <PanelHead title="Notes & history" hint="Calls, follow-ups and every change" />
             {can("notes") && (
               <form onSubmit={saveNote} className="px-5 pt-4">
@@ -277,7 +327,7 @@ export function GymDetailView() {
               <ol className="relative mt-4 space-y-4 px-5 pb-5">
                 {timeline.map((a) => (
                   <li key={a.id} className="relative border-l border-white/10 pl-4">
-                    <span className={`absolute top-1.5 -left-[5px] h-2.5 w-2.5 rounded-full ${a.action === "note" ? "bg-sky-300" : a.action.startsWith("license") ? "bg-rose-400" : a.action.startsWith("invoice") ? "bg-emerald-400" : "bg-[#d6ff3f]"}`} />
+                    <span className={`absolute top-1.5 -left-[5px] h-2.5 w-2.5 rounded-full ${a.action === "note" ? "bg-sky-300" : a.action.startsWith("license") ? "bg-rose-400" : a.action.startsWith("invoice") ? "bg-emerald-400" : "bg-brand"}`} />
                     <p className={`text-sm ${a.action === "note" ? "rounded-lg bg-white/[0.04] px-3 py-2" : ""}`}>{a.detail}</p>
                     <p className="mt-1 text-xs text-white/40">{a.actorName} · {ago(a.createdAt)}</p>
                   </li>
@@ -293,6 +343,7 @@ export function GymDetailView() {
       {dialog === "suspend" && <SuspendModal gym={gym} onClose={() => setDialog(null)} />}
       {dialog === "cancel" && <CancelModal gym={gym} onClose={() => setDialog(null)} />}
       {dialog === "edit" && <EditGymModal gym={gym} onClose={() => setDialog(null)} />}
+      {dialog === "user" && <AddGymUserModal gym={gym} onClose={() => setDialog(null)} />}
       {paying && <PayInvoiceModal invoice={paying} onClose={() => setPaying(null)} />}
     </div>
   );

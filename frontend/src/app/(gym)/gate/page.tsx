@@ -1,5 +1,6 @@
-import { GateScreen } from "@/components/GateScreen";
+import { Suspense } from "react";
+import { LiveGymRedirect } from "@/components/LiveGymRedirect";
 
-export default function GatePage() {
-  return <GateScreen />;
+export default function LegacyPage() {
+  return <Suspense><LiveGymRedirect path="/gate" /></Suspense>;
 }

@@ -5,6 +5,7 @@ import { addDays, rs } from "@/lib/format";
 import { INVOICE_METHODS, vendorApi } from "@/lib/vendor-api";
 import type { Gym, Invoice } from "@/lib/vendor-types";
 import { Button, Choice, Field, Input, Modal, Select, Textarea, fullDate } from "./kit";
+import { BrandingFields, emptyBranding, type BrandingForm } from "./BrandingFields";
 import { useVendor } from "./VendorProvider";
 
 function MethodPicker({ value, onChange, allowLater }: { value: string; onChange: (v: string) => void; allowLater?: boolean }) {
@@ -21,6 +22,8 @@ function MethodPicker({ value, onChange, allowLater }: { value: string; onChange
 export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDone?: (id: string) => void }) {
   const { data, run, pending } = useVendor();
   const [form, setForm] = useState({ name: "", city: "", ownerName: "", phone: "", email: "", branches: "1", plan: "growth", cycle: "trial", method: "", accountManagerId: data?.me.id ?? "" });
+  const [branding, setBranding] = useState<BrandingForm>(emptyBranding);
+  const [slugTouched, setSlugTouched] = useState(false);
   if (!data) return null;
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const plan = data.plans.find((p) => p.id === form.plan);
@@ -31,10 +34,10 @@ export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDo
     const before = new Set(data.gyms.map((g) => g.id));
     let created: string | undefined;
     const ok = await run(async () => {
-      const next = await vendorApi.onboardGym({ ...form, branches: Number(form.branches), method: form.cycle === "trial" ? "" : form.method });
+      const next = await vendorApi.onboardGym({ ...form, ...branding, slug: slugTouched ? branding.slug : "", branches: Number(form.branches), method: form.cycle === "trial" ? "" : form.method });
       created = next.gyms.find((g) => !before.has(g.id))?.id;
       return next;
-    }, `${form.name.trim()} onboarded`);
+    }, `${form.name.trim()} onboarded. Login emailed to ${form.email.trim()}`);
     if (ok) {
       onClose();
       if (created) onDone?.(created);
@@ -49,7 +52,7 @@ export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDo
           <Field label="City"><Input value={form.city} onChange={(e) => set("city")(e.target.value)} placeholder="Karachi" /></Field>
           <Field label="Owner name"><Input value={form.ownerName} onChange={(e) => set("ownerName")(e.target.value)} placeholder="Faraz Siddiqui" /></Field>
           <Field label="Owner mobile"><Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} placeholder="0300-1234567" inputMode="tel" /></Field>
-          <Field label="Email (optional)"><Input value={form.email} onChange={(e) => set("email")(e.target.value)} placeholder="owner@gym.pk" type="email" /></Field>
+          <Field label="Owner email" hint="Required. A super admin login is created and its password is emailed here."><Input value={form.email} onChange={(e) => set("email")(e.target.value)} placeholder="owner@gym.pk" type="email" required /></Field>
           <Field label="Branches"><Input value={form.branches} onChange={(e) => set("branches")(e.target.value)} type="number" min={1} max={50} /></Field>
         </div>
         <Field label="Plan">
@@ -68,6 +71,7 @@ export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDo
             </Select>
           </Field>
         </div>
+        <BrandingFields value={branding} name={form.name} onChange={(patch) => setBranding((b) => ({ ...b, ...patch }))} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} />
         <div className="flex justify-end gap-2 pt-2">
           <Button tone="quiet" onClick={onClose}>Cancel</Button>
           <Button tone="primary" type="submit" disabled={pending}>Onboard gym</Button>
@@ -172,7 +176,7 @@ export function CancelModal({ gym, onClose }: { gym: Gym; onClose: () => void })
         <Field label={`Type "${gym.name}" to confirm`}><Input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
         <div className="flex justify-end gap-2 pt-2">
           <Button tone="quiet" onClick={onClose}>Keep license</Button>
-          <Button tone="danger" className="!bg-rose-500 !text-white" onClick={submit} disabled={pending || confirm.trim() !== gym.name || reason.trim().length < 3}>Cancel license</Button>
+          <Button tone="danger" className="!bg-rose-500 !text-[#fff]" onClick={submit} disabled={pending || confirm.trim() !== gym.name || reason.trim().length < 3}>Cancel license</Button>
         </div>
       </div>
     </Modal>

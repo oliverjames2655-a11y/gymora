@@ -1,5 +1,6 @@
 import { addDays, diffDays, karachiDateKey, lastMonths, monthEnd } from "../dates.js";
 import { CYCLES, ROLES, monthlyValue } from "./catalog.js";
+import { publicBrand, slugOf } from "./branding.js";
 
 const COUNTED = new Set(["active", "ended", "changed", "cancelled"]);
 const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
@@ -43,10 +44,11 @@ function latestCheckin(gymDb) {
   return latest;
 }
 
-export function licenseFor(vdb) {
-  const gym = vdb.gyms.find((item) => item.live);
+/** The license of one gym (by id), or of the live gym when no id is given. */
+export function licenseFor(vdb, gymId) {
+  const gym = vdb.gyms.find((item) => (gymId ? item.id === gymId : item.live));
   if (!gym) return null;
-  return { gymName: gym.name, status: gym.status, blocked: gym.status === "suspended" || gym.status === "cancelled" };
+  return { gymId: gym.id, gymName: gym.name, slug: slugOf(gym), status: gym.status, blocked: gym.status === "suspended" || gym.status === "cancelled" };
 }
 
 export function buildVendorState(vdb, gymDb, actor, mode) {
@@ -93,7 +95,12 @@ export function buildVendorState(vdb, gymDb, actor, mode) {
     };
   }).sort((a, b) => b.startsOn.localeCompare(a.startsOn) || b.createdAt.localeCompare(a.createdAt));
 
-  const liveLast = latestCheckin(gymDb);
+  // Rows without a gym id are the live gym's (from before per-gym data).
+  const liveId = vdb.gyms.find((gym) => gym.live)?.id;
+  const sliceOf = (gymId) => {
+    const own = (row) => (row.gymId ?? liveId) === gymId;
+    return { members: gymDb.members.filter(own), payments: gymDb.payments.filter(own), checkins: gymDb.checkins.filter(own), orders: gymDb.orders.filter(own) };
+  };
 
   const gyms = vdb.gyms.map((gym) => {
     const terms = subscriptions.filter((term) => term.gymId === gym.id);
@@ -101,11 +108,14 @@ export function buildVendorState(vdb, gymDb, actor, mode) {
     const upcoming = terms.find((term) => term.state === "upcoming") ?? null;
     const latest = current ?? terms.find((term) => term.status !== "void") ?? null;
     const plan = planById.get(latest?.plan) ?? null;
-    const stats = gym.live
-      ? liveGymStats(gymDb, months, today)
+    const appData = sliceOf(gym.id);
+    // Gyms using the app report their real data; demo gyms without app data keep their seeded stats.
+    const real = gym.live || appData.members.length > 0 || appData.checkins.length > 0;
+    const stats = real
+      ? liveGymStats(appData, months, today)
       : months.map((month) => statsByGym.get(gym.id)?.find((row) => row.month === month) ?? { month, members: 0, activeMembers: 0, checkins: 0, membershipRevenue: 0, storeRevenue: 0 });
     const now = stats[stats.length - 1];
-    const lastActiveAt = gym.live ? liveLast : gym.lastActiveAt;
+    const lastActiveAt = real ? latestCheckin(appData) ?? gym.lastActiveAt : gym.lastActiveAt;
     const daysSinceActive = lastActiveAt ? diffDays(karachiDateKey(lastActiveAt), today) : null;
     const ageDays = diffDays(karachiDateKey(gym.createdAt), today);
     const settingUp = daysSinceActive == null && ageDays <= 7;
@@ -156,6 +166,7 @@ export function buildVendorState(vdb, gymDb, actor, mode) {
       email: gym.email,
       branches: gym.branches,
       live: gym.live,
+      brand: publicBrand(gym),
       status: gym.status,
       displayStatus: gym.status === "active" && overdue > 0 ? "past_due" : gym.status,
       createdAt: gym.createdAt,

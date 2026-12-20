@@ -16,7 +16,7 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "note", label: "Notes" },
   { id: "user", label: "Team" },
 ];
-const DOT: Record<string, string> = { gym: "bg-sky-300", plan: "bg-[#d6ff3f]", license: "bg-rose-400", invoice: "bg-emerald-400", note: "bg-violet-300", user: "bg-amber-300" };
+const DOT: Record<string, string> = { gym: "bg-sky-300", plan: "bg-brand", license: "bg-rose-400", invoice: "bg-emerald-400", note: "bg-violet-300", user: "bg-amber-300" };
 const kindOf = (action: string) => action.split(".")[0];
 const timeOf = (at: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" }).format(new Date(at));
 
@@ -62,7 +62,7 @@ export function ActivityView() {
                       <span className={`mt-1.5 h-2.5 w-2.5 rounded-full ${DOT[kindOf(a.action)] ?? "bg-white/40"}`} />
                       <div className="min-w-0 text-sm">
                         <p><b>{a.actorName}</b> <span className="text-white/65">{a.detail}</span></p>
-                        {a.gymName && a.gymId && <Link href={`/vendor/gyms/${a.gymId}`} className="text-xs font-bold text-white/45 hover:text-[#d6ff3f]">{a.gymName}</Link>}
+                        {a.gymName && a.gymId && <Link href={`/vendor/gyms/${a.gymId}`} className="text-xs font-bold text-white/45 hover:text-brand-ink">{a.gymName}</Link>}
                       </div>
                     </li>
                   ))}

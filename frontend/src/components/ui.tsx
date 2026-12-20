@@ -3,19 +3,44 @@
 import { Dumbbell, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { MemberStatus } from "@/lib/types";
+import { initials } from "@/lib/theme";
+import { useBrand } from "./BrandProvider";
 
-export function Frame({ children }: { children: ReactNode }) {
-  return <div className="mx-auto min-h-dvh w-full max-w-[430px] bg-[#0b0d10] px-4 pb-28">{children}</div>;
+/** Phone-width column; `wide` grows into a full desktop page from the lg breakpoint. */
+export function Frame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`relative mx-auto min-h-dvh w-full max-w-[430px] overflow-x-clip bg-surface-0 px-4 pb-28 ${wide ? "lg:max-w-7xl lg:px-10 lg:pb-12" : ""}`}>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(70%_100%_at_15%_0%,color-mix(in_oklab,var(--brand)_16%,transparent),transparent),radial-gradient(60%_90%_at_100%_0%,color-mix(in_oklab,var(--brand-2)_14%,transparent),transparent)]" />
+      <div className="relative">{children}</div>
+    </div>
+  );
 }
 
+/** The gym's uploaded logo and name, or a monogram in its colours; Gymora's mark outside a gym. */
 export function Logo() {
+  const brand = useBrand();
+  if (brand) {
+    return (
+      <div className="flex min-w-0 items-center gap-2.5">
+        {brand.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- data URL from the API
+          <img src={brand.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl bg-white/5 object-contain" />
+        ) : (
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--brand),var(--brand-2))] text-sm font-black text-on-brand">
+            {initials(brand.name)}
+          </span>
+        )}
+        <span className="truncate text-xl font-black tracking-tight">{brand.name}</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2">
-      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#d6ff3f] text-black">
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-on-brand">
         <Dumbbell size={20} strokeWidth={2.5} />
       </span>
       <span className="text-[1.65rem] font-black tracking-tight">
-        Gym<span className="text-[#d6ff3f]">ora</span>
+        Gym<span className="text-brand-ink">ora</span>
       </span>
     </div>
   );
@@ -24,7 +49,7 @@ export function Logo() {
 export function Avatar({ initials, color, size = 44 }: { initials: string; color: string; size?: number }) {
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full font-bold text-white"
+      className="grid shrink-0 place-items-center rounded-full font-bold text-[#fff]"
       style={{ background: color, width: size, height: size, fontSize: size < 40 ? 11 : 13 }}
     >
       {initials}
@@ -43,7 +68,7 @@ export function StatusPill({ status }: { status: MemberStatus }) {
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-white/10 bg-[#17191f] ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-white/10 bg-surface-3 ${className}`}>{children}</div>;
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
@@ -54,7 +79,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="fixed inset-0 z-40">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-3xl border border-white/10 bg-[#14161c]">
+      <div role="dialog" aria-modal="true" aria-label={title} className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-3xl border border-white/10 bg-surface-2 lg:top-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-3xl">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <h2 className="text-xl font-black">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/8 text-white/80">
@@ -69,7 +94,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export function Splash() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#0b0d10]">
+    <div className="grid min-h-dvh place-items-center bg-surface-0">
       <div className="flex flex-col items-center gap-3">
         <Logo />
         <p className="animate-pulse text-sm text-white/45">Loading…</p>

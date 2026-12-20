@@ -33,7 +33,7 @@ export function VendorProvider({ children }: { children: React.ReactNode }) {
   const flash = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     setToast({ text, tone });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    toastTimer.current = window.setTimeout(() => setToast(null), tone === "bad" ? 9000 : 3200);
   }, []);
 
   const accept = useCallback((next: VendorState) => {
@@ -73,8 +73,10 @@ export function VendorProvider({ children }: { children: React.ReactNode }) {
   const run = useCallback(async (fn: () => Promise<VendorState>, success?: string) => {
     setPending(true);
     try {
-      accept(await fn());
-      if (success) flash(success);
+      const next = await fn();
+      accept(next);
+      if (next.notice) flash(next.notice, "bad");
+      else if (success) flash(success);
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -99,7 +101,7 @@ export function VendorProvider({ children }: { children: React.ReactNode }) {
     <VendorContext.Provider value={value}>
       {children}
       {toast && (
-        <div role="status" className={`fixed right-6 bottom-6 z-[60] max-w-sm rounded-2xl px-4 py-3 text-sm font-bold shadow-xl ${toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-[#d6ff3f] text-black"}`}>
+        <div role="status" className={`fixed right-6 bottom-6 z-[60] max-w-sm rounded-2xl px-4 py-3 text-sm font-bold shadow-xl ${toast.tone === "bad" ? "bg-rose-500 text-[#fff]" : "bg-brand text-on-brand"}`}>
           {toast.text}
         </div>
       )}

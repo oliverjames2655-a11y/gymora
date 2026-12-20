@@ -10,7 +10,7 @@ const METHOD_COLOR: Record<string, string> = {
   card: "#c4b5fd",
   jazzcash: "#fb7185",
   easypaisa: "#4ade80",
-  demo: "#d6ff3f",
+  demo: "var(--brand)",
 };
 
 export function PaymentsView() {
@@ -38,7 +38,7 @@ export function PaymentsView() {
   return (
     <div className="space-y-5">
       <h1 className="text-4xl font-black tracking-tight">Payments</h1>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:gap-4">
         <Card className="p-4">
           <p className="text-sm text-white/45">This month</p>
           <p className="text-2xl font-black">{rs(currentTotal)}</p>
@@ -48,6 +48,7 @@ export function PaymentsView() {
           <p className="text-2xl font-black">{rs(previousTotal)}</p>
         </Card>
       </div>
+      <div className="space-y-5 lg:grid lg:grid-cols-[2fr_3fr] lg:items-start lg:gap-6 lg:space-y-0">
       <section className="space-y-2">
         <SectionLabel>This month by method</SectionLabel>
         <Card className="space-y-3 p-4">
@@ -59,7 +60,7 @@ export function PaymentsView() {
                 <span className="font-bold">{rs(row.amount)}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full" style={{ width: `${(row.amount / max) * 100}%`, background: METHOD_COLOR[id] ?? "#d6ff3f" }} />
+                <div className="h-full rounded-full" style={{ width: `${(row.amount / max) * 100}%`, background: METHOD_COLOR[id] ?? "var(--brand)" }} />
               </div>
             </div>
           ))}
@@ -85,6 +86,7 @@ export function PaymentsView() {
           </button>
         )}
       </section>
+      </div>
     </div>
   );
 }

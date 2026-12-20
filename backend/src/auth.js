@@ -35,8 +35,11 @@ export function createAuth() {
       async identify() {
         return null;
       },
-      async isGymStaff() {
-        return true;
+      async staffOf() {
+        return { gymId: null };
+      },
+      async listGymStaff() {
+        return [];
       },
     };
   }
@@ -56,10 +59,20 @@ export function createAuth() {
       if (error || !data.user?.email || !data.user.email_confirmed_at) return null;
       return { id: data.user.id, email: data.user.email.toLowerCase() };
     },
-    async isGymStaff(userId) {
-      const { data, error } = await admin.from("gym_staff").select("id").eq("auth_user_id", userId).eq("status", "active").limit(1);
-      if (error) throw new HttpError(500, `Could not check gym staff (${error.message}). Run supabase/schema.sql.`);
-      return data.length > 0;
+    // gymId null = legacy staff of the live gym, from before gym_id existed.
+    async staffOf(userId) {
+      const { data, error } = await admin.from("gym_staff").select("gym_id").eq("auth_user_id", userId).eq("status", "active").limit(1);
+      if (error) throw new HttpError(500, `Could not check gym staff (${error.message}). Run supabase/gym-users-migration.sql.`);
+      return data.length ? { gymId: data[0].gym_id ?? null } : null;
+    },
+    async listGymStaff() {
+      const { data, error } = await admin.from("gym_staff").select("id,name,email,role,status,gym_id,auth_user_id,created_at").order("created_at");
+      if (error) throw new HttpError(500, `Could not read gym users (${error.message}). Run supabase/gym-users-migration.sql.`);
+      return data.map((row) => ({ id: row.id, name: row.name, email: row.email, role: row.role, status: row.status, gymId: row.gym_id, loginLinked: Boolean(row.auth_user_id), createdAt: row.created_at }));
+    },
+    async addGymStaff({ gymId, name, email, role, authUserId }) {
+      const { error } = await admin.from("gym_staff").insert({ gym_id: gymId, name, email, role, status: "active", auth_user_id: authUserId });
+      if (error) throw new HttpError(error.code === "23505" ? 409 : 500, error.code === "23505" ? "This email or login is already a gym user." : `Could not save the gym user (${error.message}).`);
     },
     createLogin: (email, password, options) => provisionLogin(admin, email, password, options),
   };
