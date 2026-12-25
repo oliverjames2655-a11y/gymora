@@ -44,7 +44,7 @@ export async function sendGymUserWelcome({ gymName, slug, name, email, roleLabel
     `Your Gymora user has been created for ${gymName} with the ${roleLabel} role.`,
     "",
     `Sign in here: ${loginUrl}`,
-    `Email: ${email} (log in with this same email, the one given when the gym was created)`,
+    `Email: ${email} (log in with this same email)`,
     passwordLine,
     "",
     `You can change the password later with Forgot password: ${portalUrl()}/reset-password`,

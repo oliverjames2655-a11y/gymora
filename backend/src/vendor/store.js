@@ -64,6 +64,7 @@ function createLocalStore() {
 }
 
 function fail(error) {
+  if (/'settings' column/.test(error.message || "")) throw new HttpError(503, "These settings are not set up yet. Run supabase/store-settings-migration.sql in the Supabase SQL editor.");
   const missing = /relation|does not exist|Could not find the table/i.test(error.message || "");
   const hint = missing ? "Vendor tables are missing in Supabase. Run supabase/schema.sql, then restart the API." : "Supabase error.";
   throw new HttpError(500, `${hint} (${error.code ?? "no code"}: ${error.message})`);

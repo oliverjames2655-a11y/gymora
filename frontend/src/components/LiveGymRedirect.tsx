@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Splash } from "./ui";
 
-/** Old single-gym links (/, /check-in, /gate) open the same page at the live gym's own address. */
+/** Single-gym links (/app, /check-in, /gate) open the same page at the live gym's own address. */
 export function LiveGymRedirect({ path = "" }: { path?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);

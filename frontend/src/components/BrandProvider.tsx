@@ -1,12 +1,17 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, setGymSlug } from "@/lib/api";
 import { themeCss, type Brand } from "@/lib/theme";
 
 const BrandContext = createContext<Brand | null>(null);
 
+const ReloadContext = createContext<() => Promise<void>>(async () => {});
+
 export const useBrand = () => useContext(BrandContext);
+
+/** Loads the gym's name, logo and colours again after the owner changes them. */
+export const useReloadBrand = () => useContext(ReloadContext);
 
 /** Builds a link inside the current gym, e.g. gymHref("/gate") → "/iron-republic/gate". */
 export function useGymHref() {
@@ -35,6 +40,10 @@ export function BrandProvider({ slug, optional, fallback, children }: { slug: st
     };
   }, [slug]);
 
+  const reload = useCallback(async () => {
+    if (slug) setLoad({ slug, brand: await api.brand(slug), error: null });
+  }, [slug]);
+
   const current = slug && load?.slug === slug ? load : null;
   const brand = current?.brand ?? null;
 
@@ -52,7 +61,7 @@ export function BrandProvider({ slug, optional, fallback, children }: { slug: st
   return (
     <BrandContext.Provider value={brand}>
       {brand && <style>{themeCss(brand)}</style>}
-      {children}
+      <ReloadContext.Provider value={reload}>{children}</ReloadContext.Provider>
     </BrandContext.Provider>
   );
 }

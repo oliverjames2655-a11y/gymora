@@ -2,15 +2,22 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { createStore } from "./store.js";
+import { ownerOnly, scoped, selfOrStaff, staffOnly } from "./access.js";
 import { buildState } from "./state.js";
 import { currentGate } from "./gate.js";
 import { HttpError } from "./errors.js";
 import { createAuth } from "./auth.js";
 import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
+import { assignRoutine, createRoutine, deleteRoutine, logExercise, updateRoutine } from "./routines.js";
+import { createProduct, updateProduct } from "./products.js";
+import { updateSettings } from "./gym-settings.js";
+import { addStaff, updateStaff } from "./gym-users.js";
 import { createVendorStore } from "./vendor/store.js";
+import { GYM_ROLES } from "./vendor/actions.js";
 import { licenseFor } from "./vendor/state.js";
 import { publicBrand, slugOf } from "./vendor/branding.js";
 import { vendorRouter } from "./vendor/routes.js";
+import { publicPlans, signupGym, visitorId } from "./vendor/signup.js";
 import { mailConfigured } from "./mail.js";
 
 const auth = createAuth();
@@ -22,7 +29,7 @@ const vendorStore = await createVendorStore();
 const app = express();
 const origins = (process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:3001").split(",").map((origin) => origin.trim()).filter(Boolean);
 app.use(cors({ origin: origins }));
-app.use(express.json({ limit: "1mb" })); // room for a base64 gym logo
+app.use(express.json({ limit: "1mb" })); // room for a base64 gym logo or product photo
 
 app.use(async (req, _res, next) => {
   try {
@@ -48,6 +55,25 @@ app.get("/api/brand/:slug?", async (req, res, next) => {
   }
 });
 
+// The landing page's price list. Cached at the edge: every read loads the whole vendor snapshot.
+app.get("/api/plans", async (_req, res, next) => {
+  try {
+    res.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600").json(publicPlans(await vendorStore.snapshot()));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Public: a visitor creates their own gym. Vercel sets x-real-ip itself, so visitors cannot fake it there.
+app.post("/api/signup", async (req, res, next) => {
+  try {
+    const ip = (process.env.VERCEL && req.get("x-real-ip")) || req.ip;
+    res.status(201).json(await signupGym(vendorStore, visitorId(ip), req.body ?? {}, auth));
+  } catch (error) {
+    next(error);
+  }
+});
+
 /** The gym whose address the app is open at (x-gym-slug), or the live gym for old links. */
 async function gymOf(req) {
   const vdb = await vendorStore.snapshot();
@@ -58,48 +84,26 @@ async function gymOf(req) {
 }
 
 async function gymAccess(req, gym, gymStore) {
-  if (!auth.enabled) return { kind: "staff", demo: true };
+  if (!auth.enabled) return { kind: "staff", role: "owner", demo: true };
   if (!req.user) throw new HttpError(401, "Sign in first.");
   const staff = await auth.staffOf(req.user.id);
   // Staff rows without a gym id belong to the live gym. Users of other gyms never see this gym's data.
-  if (staff && (staff.gymId ? staff.gymId === gym.id : gym.live)) return { kind: "staff" };
+  if (staff && (staff.gymId ? staff.gymId === gym.id : gym.live)) return { kind: "staff", role: staff.role, staffId: staff.id };
   const member = (await gymStore.snapshot()).members.find((item) => item.authUserId === req.user.id);
   if (member) return { kind: "member", memberId: member.id };
   throw new HttpError(403, "This account is not linked to this gym.");
 }
 
-function scoped(state, access) {
-  const viewer = { kind: access.kind, memberId: access.memberId ?? null, demo: Boolean(access.demo) };
-  if (access.kind !== "member") return { ...state, viewer };
-  const mine = (row) => row.memberId === access.memberId;
-  return {
-    ...state,
-    viewer,
-    members: state.members.filter((member) => member.id === access.memberId),
-    orders: state.orders.filter(mine),
-    payments: state.payments.filter(mine),
-    todayCheckins: state.todayCheckins.filter(mine),
-    checkins14: [],
-    hours: [],
-    revenue: { memberships: 0, addons: 0, total: 0 },
-  };
-}
-
 async function respond(res, { gym, gymStore }, access, extra) {
-  const [db, vdb] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot()]);
+  const isOwner = access.role === "owner";
+  const [db, vdb, users] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot(), isOwner ? auth.listGymStaff(gym) : []]);
+  const fresh = vdb.gyms.find((item) => item.id === gym.id) ?? gym;
   res.json({
-    ...scoped(buildState(db, gymStore.mode), access),
+    ...scoped(buildState(db, gymStore.mode, fresh, isOwner), access),
+    ...(isOwner && { users: users.map(({ gymId, ...user }) => ({ ...user, roleLabel: GYM_ROLES[user.role] ?? user.role })) }),
     license: licenseFor(vdb, gym.id),
     ...(extra && typeof extra === "object" ? extra : {}),
   });
-}
-
-function staffOnly(access) {
-  if (access.kind !== "staff") throw new HttpError(403, "Only gym staff can do this.");
-}
-
-function selfOrStaff(access, memberId) {
-  if (access.kind === "member" && access.memberId !== memberId) throw new HttpError(403, "You can only do this for your own account.");
 }
 
 const gymRoute = (fn) => async (req, res, next) => {
@@ -186,7 +190,7 @@ app.post("/api/members/:id/checkin", gymRoute(async (req, access, { gymStore }) 
 
 app.post("/api/orders", gymRoute(async (req, access, { gymStore }) => {
   selfOrStaff(access, req.body?.memberId);
-  await createOrder(gymStore, req.body ?? {});
+  await createOrder(gymStore, req.body ?? {}, { byMember: access.kind === "member" });
 }));
 
 app.post("/api/orders/:id/done", gymRoute(async (req, access, { gymStore }) => {
@@ -199,9 +203,71 @@ app.post("/api/orders/:id/cancel", gymRoute(async (req, access, { gymStore }) =>
   await cancelOrder(gymStore, req.params.id);
 }));
 
+app.post("/api/products", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await createProduct(gymStore, req.body ?? {});
+}));
+
+app.post("/api/products/:id", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await updateProduct(gymStore, req.params.id, req.body ?? {});
+}));
+
+// Public, because <img> cannot send the sign-in. The address changes with every new photo, so it caches forever.
+app.get("/api/products/:id/image", async (req, res, next) => {
+  try {
+    const [, type, data] = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec((await store.productImage(req.params.id)) ?? "") ?? [];
+    if (!data) throw new HttpError(404, "No photo.");
+    res.set({ "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable", "X-Content-Type-Options": "nosniff" }).type(type).send(Buffer.from(data, "base64"));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/users", gymRoute(async (req, access, { gym }) => {
+  ownerOnly(access);
+  return addStaff(auth, gym, req.body ?? {});
+}));
+
+app.post("/api/users/:id", gymRoute(async (req, access, { gym }) => {
+  ownerOnly(access);
+  await updateStaff(auth, gym, access.staffId, req.params.id, req.body ?? {});
+}));
+
+app.post("/api/settings", gymRoute(async (req, access, { gym }) => {
+  ownerOnly(access);
+  const me = (await auth.listGymStaff(gym)).find((user) => user.id === access.staffId);
+  await updateSettings(vendorStore, gym.id, me?.name ?? gym.ownerName, req.body ?? {});
+}));
+
 app.post("/api/products/:id/stock", gymRoute(async (req, access, { gymStore }) => {
   staffOnly(access);
   await adjustStock(gymStore, req.params.id, req.body?.delta);
+}));
+
+app.post("/api/routines", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await createRoutine(gymStore, req.body ?? {});
+}));
+
+app.post("/api/routines/assign", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await assignRoutine(gymStore, req.body ?? {});
+}));
+
+app.post("/api/routines/:id", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await updateRoutine(gymStore, req.params.id, req.body ?? {});
+}));
+
+app.post("/api/routines/:id/delete", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await deleteRoutine(gymStore, req.params.id);
+}));
+
+app.post("/api/members/:id/workout", gymRoute(async (req, access, { gymStore }) => {
+  selfOrStaff(access, req.params.id);
+  await logExercise(gymStore, req.params.id, req.body ?? {});
 }));
 
 app.use((error, _req, res, _next) => {
@@ -213,7 +279,7 @@ app.use((error, _req, res, _next) => {
 // Vercel runs the exported app as a function; locally we listen on a port.
 export default app;
 
-const port = Number(process.env.PORT || 4000);
+const port = Number(process.env.PORT || 4400);
 if (!process.env.VERCEL) app.listen(port, () => {
   console.log(`Gymora API listening on http://localhost:${port} (${auth.enabled ? "sign-in required" : "demo mode, no sign-in"}${auth.enabled ? `, mail ${mailConfigured() ? "on" : "off"}` : ""})`);
 });

@@ -157,22 +157,23 @@ function Preview({ value, name }: { value: BrandingForm; name: string }) {
   );
 }
 
-/** Gym web address, logo and theme; only shown on the vendor's gym forms. */
-export function BrandingFields({ value, name, onChange, slugTouched, onSlugTouched }: { value: BrandingForm; name: string; onChange: (patch: Partial<BrandingForm>) => void; slugTouched: boolean; onSlugTouched: () => void }) {
+/** Gym web address, logo and theme. With `lockSlug` the address is only shown, for the owner's own settings. */
+export function BrandingFields({ value, name, onChange, slugTouched = true, onSlugTouched, lockSlug = false }: { value: BrandingForm; name: string; onChange: (patch: Partial<BrandingForm>) => void; slugTouched?: boolean; onSlugTouched?: () => void; lockSlug?: boolean }) {
   const slug = slugTouched ? value.slug : slugify(name);
   const origin = typeof window === "undefined" ? "" : window.location.host;
   return (
     <div className="space-y-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
       <div>
         <h3 className="text-sm font-black">Branding</h3>
-        <p className="text-xs text-white/45">White label: the gym&apos;s own address, logo and colours on its owner and member apps.</p>
+        <p className="text-xs text-white/45">The gym&apos;s own address, logo and colours on its owner and member apps.</p>
       </div>
-      <Section title="Web address">
+      <Section title="Web address" hint={lockSlug ? "Members already use this link, so only Gymora support can change it." : undefined}>
         <div className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-surface-1 focus-within:border-brand/60">
           <span className="shrink-0 pl-3.5 text-sm text-white/40">{origin}/</span>
           <input
             value={slug}
-            onChange={(e) => { onSlugTouched(); onChange({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }}
+            readOnly={lockSlug}
+            onChange={(e) => { onSlugTouched?.(); onChange({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }}
             placeholder="iron-republic"
             aria-label="Web address"
             className="min-w-0 flex-1 bg-transparent py-2.5 pr-3.5 text-sm font-bold text-white outline-none"
@@ -180,7 +181,7 @@ export function BrandingFields({ value, name, onChange, slugTouched, onSlugTouch
         </div>
       </Section>
       <LogoPicker logo={value.logo} name={name} onChange={(logo) => onChange({ logo })} />
-      <div className="grid gap-5 lg:grid-cols-[1fr_240px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_240px]">
         <div className="space-y-5">
           <ColorPicker label="Primary colour" value={value.primaryColor} onChange={(primaryColor) => onChange({ primaryColor })} />
           <ColorPicker label="Secondary colour" value={value.secondaryColor} onChange={(secondaryColor) => onChange({ secondaryColor })} />

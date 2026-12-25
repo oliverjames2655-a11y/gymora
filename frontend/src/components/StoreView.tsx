@@ -1,16 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Minus, Plus, X } from "lucide-react";
+import { Check, Minus, Pencil, Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { CATEGORY, karachiKey, monthKey, rs, visitLabel } from "@/lib/format";
-import type { Order } from "@/lib/types";
+import type { Order, Product } from "@/lib/types";
 import { useGym } from "./GymProvider";
-import { Avatar, Card } from "./ui";
+import { ProductSheet } from "./ProductSheet";
+import { PurchaseSummary } from "./PurchaseHistory";
+import { Avatar, Card, ProductPhoto, Switch, inputClass } from "./ui";
 
 export function StoreView() {
   const { data, pending, run } = useGym();
-  const [tab, setTab] = useState<"requests" | "history" | "stock">("requests");
+  const [tab, setTab] = useState<"requests" | "history" | "products">("requests");
+  const [buyer, setBuyer] = useState("");
+  const [editing, setEditing] = useState<Product | "new" | null>(null);
   if (!data) return null;
 
   const done = data.orders.filter((order) => order.status === "done");
@@ -20,17 +24,25 @@ export function StoreView() {
   const total = done.reduce((sum, order) => sum + order.amount, 0);
   const monthTotal = monthDone.reduce((sum, order) => sum + order.amount, 0);
   const openTotal = open.reduce((sum, order) => sum + order.amount, 0);
-  const categories = (["pt", "diet", "protein"] as const).map((category) => ({
+  const categories = (["pt", "diet", "protein", "gear"] as const).map((category) => ({
     category,
     count: done.filter((order) => order.category === category).length,
     amount: done.filter((order) => order.category === category).reduce((sum, order) => sum + order.amount, 0),
   }));
 
+  const buyers = data.members
+    .map((member) => ({ member, count: data.orders.filter((order) => order.memberId === member.id).length }))
+    .filter((row) => row.count > 0);
+  const history = buyer ? data.orders.filter((order) => order.memberId === buyer) : data.orders.filter((order) => order.status !== "requested");
+
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-4xl font-black tracking-tight">Store</h1>
-        <p className="text-white/50">PT sessions, diet plans and protein</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-4xl font-black tracking-tight">Store</h1>
+          <p className="text-white/50">What your members can buy</p>
+        </div>
+        <button type="button" onClick={() => setEditing("new")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-4 py-2.5 text-on-brand"><Plus size={16} /> <span className="font-black">Add product</span></button>
       </div>
       <Card className="p-4 lg:p-6">
         <p className="text-sm text-white/50">Total add-on earnings</p>
@@ -50,7 +62,7 @@ export function StoreView() {
         {([
           ["requests", `Requests ${open.length ? `${open.length} open` : ""}`.trim()],
           ["history", "History"],
-          ["stock", "Stock"],
+          ["products", "Products"],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} className={`rounded-2xl px-4 py-3 text-sm font-bold ${tab === id ? "bg-brand text-on-brand" : "bg-surface-5 text-white/75"}`}>{label}</button>
         ))}
@@ -62,33 +74,65 @@ export function StoreView() {
         </div>
       )}
       {tab === "history" && (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {data.orders.filter((order) => order.status !== "requested").map((order) => <OrderCard key={order.id} order={order} today={data.today} />)}
+        <div className="space-y-3">
+          <label className="block text-sm text-white/55 lg:max-w-md">
+            Member
+            <select value={buyer} onChange={(event) => setBuyer(event.target.value)} className={inputClass}>
+              <option value="">All members</option>
+              {buyers.map(({ member, count }) => <option key={member.id} value={member.id}>{member.name} · {count} order{count === 1 ? "" : "s"}</option>)}
+            </select>
+          </label>
+          {buyer && <PurchaseSummary orders={history} />}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {history.length === 0 && <p className="text-sm text-white/40">No purchases yet.</p>}
+            {history.map((order) => <OrderCard key={order.id} order={order} today={data.today} />)}
+          </div>
         </div>
       )}
-      {tab === "stock" && (
+      {tab === "products" && (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <p className="col-span-full text-sm text-white/45">PT sessions and diet plans are services, so only protein has stock.</p>
-          {data.products.filter((product) => product.trackStock).map((product) => {
-            const stock = product.stock ?? 0;
-            return (
-              <Card key={product.id} className="flex items-center gap-3 p-3">
-                <span className="text-2xl">{product.emoji}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold">{product.name}</p>
-                  <p className="text-sm text-white/45">{rs(product.price)}</p>
-                  {stock === 0 && <p className="text-xs font-bold text-rose-300">Out of stock</p>}
-                  {stock > 0 && stock <= 3 && <p className="text-xs font-bold text-amber-300">Low stock</p>}
-                </div>
-                <button type="button" aria-label={`Remove one ${product.name}`} disabled={pending || stock === 0} onClick={() => run(() => api.stock(product.id, -1))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 disabled:opacity-30"><Minus size={16} /></button>
-                <span className="w-6 text-center font-black">{stock}</span>
-                <button type="button" aria-label={`Add one ${product.name}`} disabled={pending} onClick={() => run(() => api.stock(product.id, 1))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10"><Plus size={16} /></button>
-              </Card>
-            );
-          })}
+          {data.products.map((product) => <ProductCard key={product.id} product={product} onEdit={() => setEditing(product)} />)}
         </div>
       )}
+      {editing && <ProductSheet product={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+function ProductCard({ product, onEdit }: { product: Product; onEdit: () => void }) {
+  const { pending, run } = useGym();
+  const stock = product.stock ?? 0;
+  const empty = product.left === 0;
+  const save = (patch: unknown, message: string) => run(() => api.updateProduct(product.id, patch), message);
+  return (
+    <Card className={`p-3 ${product.active ? "" : "opacity-60"}`}>
+      <div className="flex items-start gap-3">
+        <ProductPhoto product={product} />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">{product.name}</p>
+          <p className="text-sm text-white/45">{rs(product.price)} · {product.unit}</p>
+          {!product.active ? <p className="text-xs font-bold text-white/55">Hidden from members</p>
+            : product.availability === "out" ? <p className="text-xs font-bold text-rose-300">Out of stock</p>
+            : product.availability === "low" ? <p className="text-xs font-bold text-amber-300">Low stock</p>
+            : <p className="text-xs font-bold text-emerald-300">{product.trackStock ? "In stock" : "Available"}</p>}
+        </div>
+        <button type="button" aria-label={`Edit ${product.name}`} onClick={onEdit} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10"><Pencil size={15} /></button>
+      </div>
+      {product.trackStock && (
+        <div className="mt-3 flex items-center gap-3 border-t border-white/8 pt-3">
+          <p className="flex-1 text-sm text-white/55">In stock{product.left !== product.stock && ` · ${stock - (product.left ?? 0)} in open requests`}</p>
+          <button type="button" aria-label={`Remove one ${product.name}`} disabled={pending || stock === 0} onClick={() => run(() => api.stock(product.id, -1))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 disabled:opacity-30"><Minus size={16} /></button>
+          <span className="min-w-6 text-center font-black">{stock}</span>
+          <button type="button" aria-label={`Add one ${product.name}`} disabled={pending} onClick={() => run(() => api.stock(product.id, 1))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10"><Plus size={16} /></button>
+        </div>
+      )}
+      <div className="mt-2 border-t border-white/8 pt-1">
+        {product.trackStock && <Switch label="Low stock" disabled={pending || product.availability === "out"} checked={product.availability === "low"} hint={product.availability === "low" && product.stockStatus === "auto" ? "On by itself: few units left" : undefined}
+          onChange={(on) => { if (on || product.stockStatus === "low") void save({ stockStatus: on ? "low" : "auto" }, on ? "Marked low stock" : "Back to normal"); }} />}
+        <Switch label="Out of stock" disabled={pending || empty} checked={product.availability === "out"} hint={empty ? (stock === 0 ? "No units left. Add stock to sell again." : "All units are in open requests.") : undefined}
+          onChange={(on) => void save({ stockStatus: on ? "out" : "auto" }, on ? "Marked out of stock" : "Back in stock")} />
+      </div>
+    </Card>
   );
 }
 

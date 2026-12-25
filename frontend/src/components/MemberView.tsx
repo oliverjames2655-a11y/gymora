@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { QrCode } from "lucide-react";
 import { api } from "@/lib/api";
-import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, visitLabel } from "@/lib/format";
+import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, visitLabel, waLink } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { useGym } from "./GymProvider";
+import { PurchaseHistory } from "./PurchaseHistory";
 import { RequestSheet } from "./sheets";
-import { Avatar, Card, SectionLabel, StatusPill } from "./ui";
+import { TodayWorkout, WorkoutView } from "./WorkoutView";
+import { Avatar, Card, ProductPhoto, SectionLabel, StatusPill } from "./ui";
 
 export function MemberView() {
   const { data, tab, memberId, setMemberId, pending, run, isMember } = useGym();
@@ -39,6 +41,7 @@ export function MemberView() {
         <>
           <p className="text-white/55">Assalam o Alaikum,</p>
           <h1 className="-mt-3 text-4xl font-black">{member.firstName}</h1>
+          <TodayWorkout member={member} />
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
           <Card className="p-4">
             <div className="flex items-center justify-between">
@@ -85,6 +88,8 @@ export function MemberView() {
         </>
       )}
 
+      {tab === "workout" && <WorkoutView member={member} />}
+
       {tab === "visits" && (
         <>
           <h1 className="text-4xl font-black">My visits</h1>
@@ -113,22 +118,22 @@ export function MemberView() {
       {tab === "store" && (
         <>
           <h1 className="text-4xl font-black">Store</h1>
-          <p className="text-sm text-white/50">Request a PT session, diet plan or protein. Pay at the front desk; nothing is charged in the app.</p>
-          {(["pt", "diet", "protein"] as const).map((category) => (
+          <p className="text-sm text-white/50">Buy PT sessions, diet plans, protein and gear. Pay at the front desk; nothing is charged in the app.</p>
+          {!data.gym.storeOpen && <Card className="border-amber-400/40 p-4 text-sm font-semibold text-amber-300">Ordering in the app is closed right now. Ask at the front desk.</Card>}
+          {(["pt", "diet", "protein", "gear"] as const).filter((category) => data.products.some((item) => item.category === category)).map((category) => (
             <section key={category} className="space-y-2">
               <SectionLabel>{CATEGORY[category]}</SectionLabel>
               <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {data.products.filter((item) => item.category === category).map((item) => {
-                const soldOut = item.trackStock && (item.stock ?? 0) <= 0;
-                const low = item.trackStock && (item.stock ?? 0) > 0 && (item.stock ?? 0) <= 3;
+                const soldOut = item.availability === "out";
                 return (
-                  <button type="button" key={item.id} disabled={soldOut} onClick={() => setProduct(item)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-surface-3 p-3 text-left disabled:opacity-50">
-                    <span className="text-2xl">{item.emoji}</span>
+                  <button type="button" key={item.id} disabled={soldOut || !data.gym.storeOpen} onClick={() => setProduct(item)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-surface-3 p-3 text-left disabled:opacity-50">
+                    <ProductPhoto product={item} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">{item.name}</span>
                       <span className="block text-sm text-white/45">{item.description}</span>
-                      {soldOut && <span className="text-xs font-bold text-rose-300">Sold out</span>}
-                      {low && <span className="text-xs font-bold text-amber-300">Only {item.stock} left</span>}
+                      {soldOut && <span className="text-xs font-bold text-rose-300">Out of stock</span>}
+                      {item.availability === "low" && <span className="text-xs font-bold text-amber-300">{item.left === null ? "Low stock" : `Only ${item.left} left`}</span>}
                     </span>
                     <span className="text-right">
                       <span className="block font-black">{rs(item.price)}</span>
@@ -141,19 +146,8 @@ export function MemberView() {
             </section>
           ))}
           <section className="space-y-2">
-            <h2 className="text-lg font-black">My requests</h2>
-            {mine.length === 0 && <p className="text-sm text-white/40">No requests yet.</p>}
-            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {mine.map((order) => (
-              <Card key={order.id} className="flex items-center justify-between p-3 text-sm">
-                <span>
-                  <span className="block font-bold">{order.quantity > 1 ? `${order.quantity} × ` : ""}{order.productName}</span>
-                  <span className="text-white/40">{order.status}</span>
-                </span>
-                <span className="font-black">{rs(order.amount)}</span>
-              </Card>
-            ))}
-            </div>
+            <h2 className="text-lg font-black">My purchases</h2>
+            <PurchaseHistory orders={mine} today={data.today} wide />
           </section>
           {product && <RequestSheet product={product} memberId={member.id} onClose={() => setProduct(null)} />}
         </>
@@ -177,6 +171,16 @@ export function MemberView() {
             <Line label="Phone" value={member.phone} />
             <Line label="Email" value={member.email || "—"} />
           </Card>
+          {(data.gym.address || data.gym.hours || data.gym.deskPhone) && (
+            <>
+              <SectionLabel>{data.gym.name}</SectionLabel>
+              <Card className="divide-y divide-white/8 text-sm">
+                {data.gym.hours && <Line label="Timings" value={data.gym.hours} />}
+                {data.gym.address && <Line label="Address" value={data.gym.address} />}
+                {data.gym.deskPhone && <Line label="Front desk" value={<a href={waLink(data.gym.deskPhone, "Assalam o Alaikum!")} target="_blank" rel="noreferrer" className="text-brand-ink">{data.gym.deskPhone} · WhatsApp</a>} />}
+              </Card>
+            </>
+          )}
           {data.viewer.demo && <><button
             type="button"
             disabled={pending}
@@ -241,11 +245,11 @@ function Calendar({ today, dates }: { today: string; dates: string[] }) {
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function Line({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2.5">
       <span className="text-white/45">{label}</span>
-      <span className="truncate font-semibold">{value}</span>
+      <span className="min-w-0 text-right font-semibold break-words">{value}</span>
     </div>
   );
 }

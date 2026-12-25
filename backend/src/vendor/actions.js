@@ -7,7 +7,7 @@ import { brandingPatch, slugOf } from "./branding.js";
 import { mailConfigured, sendGymUserWelcome } from "../mail.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
+export const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
 
 function need(actor, perm) {
   if (!ROLES[actor.role]?.perms.includes(perm)) {
@@ -33,7 +33,7 @@ async function log(store, actor, gymId, action, detail) {
   await store.update("vendorUsers", actor.id, { lastActiveAt: createdAt });
 }
 
-async function startTerm(store, actor, gym, plan, cycle, startsOn, paid) {
+export async function startTerm(store, actor, gym, plan, cycle, startsOn, paid) {
   if (!CYCLES[cycle]) throw new HttpError(400, "Pick a billing cycle.");
   const price = termPrice(plan, cycle);
   const term = {
@@ -73,8 +73,8 @@ function liveTerms(vdb, gymId, today) {
   return vdb.subscriptions.filter((term) => term.gymId === gymId && term.status === "active" && term.endsOn >= today);
 }
 
-export async function onboardGym(store, actor, input, auth) {
-  need(actor, "gyms");
+/** Validates a new gym's details, plan and branding. Shared by vendor onboarding and the public signup. */
+export async function checkNewGym(store, input, auth) {
   const name = clean(input.name);
   if (name.length < 2) throw new HttpError(400, "Enter the gym name.");
   const city = clean(input.city);
@@ -94,11 +94,9 @@ export async function onboardGym(store, actor, input, auth) {
   const plan = findPlan(vdb, input.plan);
   if (!plan.active) throw new HttpError(400, `${plan.name} is not on sale right now.`);
   if (plan.branchLimit != null && branches > plan.branchLimit) throw new HttpError(400, `${plan.name} allows up to ${plan.branchLimit} branch${plan.branchLimit === 1 ? "" : "es"}.`);
-  const cycle = CYCLES[input.cycle] ? input.cycle : "trial";
   if (vdb.gyms.some((gym) => gym.name.toLowerCase() === name.toLowerCase() && gym.city.toLowerCase() === city.toLowerCase())) {
     throw new HttpError(400, `${name} in ${city} is already a customer.`);
   }
-  const manager = vdb.vendorUsers.find((user) => user.id === input.accountManagerId && user.status === "active");
   const branding = brandingPatch({ ...input, name }, vdb, null, { creating: true });
   const gym = {
     id: randomUUID(),
@@ -108,9 +106,9 @@ export async function onboardGym(store, actor, input, auth) {
     phone,
     email,
     branches,
-    status: cycle === "trial" ? "trial" : "active",
+    status: "trial",
     live: false,
-    accountManagerId: manager?.id ?? actor.id,
+    accountManagerId: null,
     createdAt: new Date().toISOString(),
     lastActiveAt: null,
     cancelReason: null,
@@ -118,6 +116,17 @@ export async function onboardGym(store, actor, input, auth) {
     suspendedAt: null,
     ...branding,
   };
+  return { vdb, plan, gym };
+}
+
+export async function onboardGym(store, actor, input, auth) {
+  need(actor, "gyms");
+  const { vdb, plan, gym } = await checkNewGym(store, input, auth);
+  const { name, ownerName, email } = gym;
+  const cycle = CYCLES[input.cycle] ? input.cycle : "trial";
+  const manager = vdb.vendorUsers.find((user) => user.id === input.accountManagerId && user.status === "active");
+  gym.status = cycle === "trial" ? "trial" : "active";
+  gym.accountManagerId = manager?.id ?? actor.id;
   await store.insert("gyms", gym);
   await startTerm(store, actor, gym, plan, cycle, karachiDateKey(), paidFrom(input));
   await log(store, actor, gym.id, "gym.onboard", `Onboarded ${name} on ${plan.name} (${CYCLES[cycle].label.toLowerCase()})`);
@@ -130,7 +139,7 @@ export async function onboardGym(store, actor, input, auth) {
   }
 }
 
-export const GYM_ROLES = { owner: "Super admin", desk: "Front desk" };
+export const GYM_ROLES = { owner: "Owner", desk: "Staff" };
 
 export function generatePassword() {
   return randomBytes(9).toString("base64url"); // 12 characters, 72 bits
@@ -170,10 +179,8 @@ function paidFrom(input) {
   return { method: input.method };
 }
 
-export async function updateGym(store, actor, gymId, input) {
-  need(actor, "gyms");
-  const vdb = await store.snapshot();
-  const gym = findGym(vdb, gymId);
+/** Validates the gym fields present in input. Shared by the vendor's edit form and the owner's settings. */
+export function gymPatch(vdb, gym, input) {
   const patch = {};
   const changes = [];
   if (input.name !== undefined) {
@@ -215,6 +222,14 @@ export async function updateGym(store, actor, gymId, input) {
   for (const [key, value] of Object.entries(branding)) {
     if (value !== (gym[key] ?? null)) (patch[key] = value), changes.push(key === "slug" ? `address to /${value}` : key === "logo" ? "logo" : "theme");
   }
+  return { patch, changes };
+}
+
+export async function updateGym(store, actor, gymId, input) {
+  need(actor, "gyms");
+  const vdb = await store.snapshot();
+  const gym = findGym(vdb, gymId);
+  const { patch, changes } = gymPatch(vdb, gym, input);
   if (!changes.length) return;
   await store.update("gyms", gym.id, patch);
   await log(store, actor, gym.id, "gym.update", `Updated ${changes.join(", ")}`);

@@ -6,9 +6,9 @@ import { rs } from "@/lib/format";
 import { generateAppPassword } from "@/lib/password";
 import type { Member, Product } from "@/lib/types";
 import { useGym } from "./GymProvider";
-import { Sheet } from "./ui";
+import { ProductPhoto, Sheet } from "./ui";
 
-function AppPasswordField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function AppPasswordField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <div>
       <button
@@ -181,7 +181,7 @@ export function GrantLoginSheet({ member, onClose }: { member: Member; onClose: 
 }
 
 export function RequestSheet({ product, memberId, onClose }: { product: Product; memberId: string; onClose: () => void }) {
-  const max = product.trackStock ? Math.min(20, product.stock ?? 0) : 12;
+  const max = Math.min(20, product.left ?? 12);
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const { pending, run } = useGym();
@@ -193,13 +193,14 @@ export function RequestSheet({ product, memberId, onClose }: { product: Product;
         className="space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();
-          const ok = await run(() => api.createOrder({ memberId, productId: product.id, quantity, note }), "Request sent");
+          const ok = await run(() => api.createOrder({ memberId, productId: product.id, quantity, note }), "Order placed. Pay at the front desk");
           if (ok) onClose();
         }}
       >
-        <p className="text-3xl">{product.emoji}</p>
+        <ProductPhoto product={product} size={product.imageVersion ? 160 : 64} />
         <p className="text-sm text-white/55">{product.description}</p>
         <p className="text-lg font-black">{rs(product.price)} <span className="text-sm font-medium text-white/45">{product.unit}</span></p>
+        {product.availability === "low" && <p className="text-sm font-bold text-amber-300">{product.left === null ? "Low stock" : `Only ${product.left} left`}</p>}
         <div className="flex items-center justify-between">
           <span className="font-semibold">{label}</span>
           <div className="flex items-center gap-3">
@@ -214,7 +215,7 @@ export function RequestSheet({ product, memberId, onClose }: { product: Product;
           <span className="mt-1 block text-right text-xs">{note.length}/200</span>
         </label>
         <button type="submit" disabled={pending || max < 1} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-40">
-          Send request · {rs(product.price * quantity)}
+          Buy · {rs(product.price * quantity)}
         </button>
         <p className="text-center text-xs text-white/40">No payment in the app. Pay cash, card, JazzCash or Easypaisa at the front desk.</p>
       </form>

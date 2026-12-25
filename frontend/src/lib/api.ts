@@ -1,8 +1,9 @@
-import type { AppState, Session } from "./types";
+import type { AppState, Product, Session } from "./types";
 import type { Brand } from "./theme";
+import type { PublicPlan, SignupResult } from "./signup";
 import { ApiError, accessToken } from "./supabase";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4400";
 
 let gymSlug: string | null = null;
 
@@ -26,17 +27,22 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new Error("API is not running. Start the backend on port 4000.");
+    throw new Error("API is not running. Start the backend on port 4400.");
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body.error || "Request failed");
   return body as T;
 }
 
+/** The version is part of the address, so a new photo is never hidden by the browser cache. */
+export const productPhotoUrl = (product: Product) => `${API}/api/products/${encodeURIComponent(product.id)}/image?v=${product.imageVersion}`;
+
 const request = (path: string, init?: RequestInit) => call<AppState>(path, init);
 
 export const api = {
   brand: (slug?: string) => call<Brand>(`/api/brand${slug ? `/${encodeURIComponent(slug)}` : ""}`),
+  plans: () => call<PublicPlan[]>("/api/plans"),
+  signup: (body: unknown) => call<SignupResult>("/api/signup", { method: "POST", body: JSON.stringify(body) }),
   session: () => call<Session>("/api/session"),
   health: () => call<{ ok: boolean; auth: boolean; mail?: boolean }>("/api/health"),
   state: () => request("/api/state"),
@@ -50,4 +56,14 @@ export const api = {
   doneOrder: (id: string) => request(`/api/orders/${id}/done`, { method: "POST" }),
   cancelOrder: (id: string) => request(`/api/orders/${id}/cancel`, { method: "POST" }),
   stock: (id: string, delta: number) => request(`/api/products/${id}/stock`, { method: "POST", body: JSON.stringify({ delta }) }),
+  createProduct: (body: unknown) => request("/api/products", { method: "POST", body: JSON.stringify(body) }),
+  updateProduct: (id: string, body: unknown) => request(`/api/products/${id}`, { method: "POST", body: JSON.stringify(body) }),
+  addStaff: (body: unknown) => request("/api/users", { method: "POST", body: JSON.stringify(body) }),
+  updateStaff: (id: string, body: unknown) => request(`/api/users/${id}`, { method: "POST", body: JSON.stringify(body) }),
+  saveSettings: (body: unknown) => request("/api/settings", { method: "POST", body: JSON.stringify(body) }),
+  createRoutine: (body: unknown) => request("/api/routines", { method: "POST", body: JSON.stringify(body) }),
+  updateRoutine: (id: string, body: unknown) => request(`/api/routines/${id}`, { method: "POST", body: JSON.stringify(body) }),
+  deleteRoutine: (id: string) => request(`/api/routines/${id}/delete`, { method: "POST" }),
+  assignRoutine: (routineId: string | null, memberIds: string[]) => request("/api/routines/assign", { method: "POST", body: JSON.stringify({ routineId, memberIds }) }),
+  logExercise: (id: string, body: unknown) => request(`/api/members/${id}/workout`, { method: "POST", body: JSON.stringify(body) }),
 };

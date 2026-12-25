@@ -14,6 +14,7 @@ type GymValue = {
   error: string | null;
   pending: boolean;
   isMember: boolean;
+  isOwner: boolean;
   role: Role;
   memberId: string | null;
   setMemberId: (id: string) => void;
@@ -26,7 +27,7 @@ type GymValue = {
 };
 
 const GymContext = createContext<GymValue | null>(null);
-const STAFF_TABS = new Set(["dashboard", "members", "payments"]);
+const STAFF_TABS = new Set(["dashboard", "members", "routines", "payments", "users", "settings"]);
 const MEMBER_KEY = "gympulse-member";
 
 export function GymProvider({ children }: { children: React.ReactNode }) {
@@ -109,6 +110,7 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
       error,
       pending,
       isMember,
+      isOwner: data?.viewer.role === "owner",
       role: isMember ? "member" : "owner",
       memberId: isMember ? data!.viewer.memberId : selectedMemberId,
       setMemberId: setMemberIdState,

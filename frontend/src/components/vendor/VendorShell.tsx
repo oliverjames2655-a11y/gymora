@@ -62,7 +62,7 @@ export function VendorShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <Link href="/" className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-bold text-white/60 hover:bg-white/[0.06] hover:text-white">
+        <Link href="/app" className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-bold text-white/60 hover:bg-white/[0.06] hover:text-white">
           <ExternalLink size={16} /> Open gym app
         </Link>
       </aside>

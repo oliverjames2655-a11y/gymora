@@ -2,7 +2,8 @@
 
 import { Dumbbell, X } from "lucide-react";
 import type { ReactNode } from "react";
-import type { MemberStatus } from "@/lib/types";
+import { productPhotoUrl } from "@/lib/api";
+import type { MemberStatus, Product } from "@/lib/types";
 import { initials } from "@/lib/theme";
 import { useBrand } from "./BrandProvider";
 
@@ -65,6 +66,33 @@ export function StatusPill({ status }: { status: MemberStatus }) {
   }[status];
   const label = status === "active" ? "Active" : status === "expiring" ? "Expiring" : "Expired";
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${styles}`}>{label}</span>;
+}
+
+export const inputClass = "mt-1 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-base text-white outline-none focus:border-brand/60";
+
+export function Switch({ checked, onChange, label, hint, disabled = false }: { checked: boolean; onChange: (on: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 py-2 text-left disabled:opacity-50">
+      <span>
+        <span className="block text-sm font-semibold">{label}</span>
+        {hint && <span className="block text-xs text-white/45">{hint}</span>}
+      </span>
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-brand" : "bg-white/15"}`}>
+        <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full shadow transition-transform ${checked ? "translate-x-5 bg-on-brand" : "bg-white/70"}`} />
+      </span>
+    </button>
+  );
+}
+
+export function ProductPhoto({ product, size = 56 }: { product: Product; size?: number }) {
+  return (
+    <span className="grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white/5 text-2xl" style={{ width: size, height: size }}>
+      {product.imageVersion ? (
+        // eslint-disable-next-line @next/next/no-img-element -- served by the API, already resized
+        <img src={productPhotoUrl(product)} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : product.emoji}
+    </span>
+  );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {

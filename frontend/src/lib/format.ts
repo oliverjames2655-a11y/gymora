@@ -117,4 +117,5 @@ export const CATEGORY = {
   pt: "PT sessions",
   diet: "Diet plans",
   protein: "Protein",
+  gear: "Gear & accessories",
 };

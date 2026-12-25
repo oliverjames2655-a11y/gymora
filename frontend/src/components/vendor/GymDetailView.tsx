@@ -28,8 +28,8 @@ function AddGymUserModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
         <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="ali@gym.pk" required /></Field>
         <Field label="Role">
           <Select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-            <option value="owner">Super admin</option>
-            <option value="desk">Front desk</option>
+            <option value="owner">Owner</option>
+            <option value="desk">Staff</option>
           </Select>
         </Field>
         <div className="flex justify-end gap-2">
@@ -61,7 +61,7 @@ function EditGymModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
           <Field label="Email"><Input value={form.email} onChange={set("email")} type="email" required /></Field>
           <Field label="Branches"><Input value={form.branches} onChange={set("branches")} type="number" min={1} /></Field>
         </div>
-        <BrandingFields value={branding} name={form.name} onChange={(patch) => setBranding((b) => ({ ...b, ...patch }))} slugTouched onSlugTouched={() => {}} />
+        <BrandingFields value={branding} name={form.name} onChange={(patch) => setBranding((b) => ({ ...b, ...patch }))} />
         <div className="flex justify-end gap-2">
           <Button tone="quiet" onClick={onClose}>Cancel</Button>
           <Button tone="primary" type="submit" disabled={pending}>Save</Button>

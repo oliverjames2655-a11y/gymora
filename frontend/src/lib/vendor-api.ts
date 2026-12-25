@@ -1,7 +1,7 @@
 import type { VendorState } from "./vendor-types";
 import { ApiError, accessToken, authEnabled } from "./supabase";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4400";
 
 let actorId: string | null = null;
 
@@ -24,7 +24,7 @@ async function request(path: string, init?: RequestInit): Promise<VendorState> {
       },
     });
   } catch {
-    throw new Error("API is not running. Start the backend on port 4000.");
+    throw new Error("API is not running. Start the backend on port 4400.");
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body.error || "Request failed");

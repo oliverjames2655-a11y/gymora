@@ -9,7 +9,7 @@ function isVendorPath(path: string) {
   return path === "/vendor" || path.startsWith("/vendor/");
 }
 
-const NOT_GYMS = new Set(["login", "vendor", "reset-password", "api", "check-in", "gate"]);
+const NOT_GYMS = new Set(["login", "vendor", "reset-password", "api", "check-in", "gate", "app", "signup"]);
 
 /** The gym slug in a gym-app path like /iron-republic/check-in, or null. */
 export function gymSlugOf(path: string) {
@@ -18,7 +18,7 @@ export function gymSlugOf(path: string) {
 }
 
 function isGymPath(path: string, staff: boolean) {
-  return path === "/" || (gymSlugOf(path) !== null && (staff || !/\/gate\/?$/.test(path)));
+  return gymSlugOf(path) !== null && (staff || !/\/gate\/?$/.test(path));
 }
 
 export function loginDestination(next: string | null, session: Session) {
@@ -34,7 +34,7 @@ export function loginDestination(next: string | null, session: Session) {
   }
   if (gym) {
     if (url && isGymPath(path, Boolean(session.staff))) return `${path}${rest}`;
-    return session.gymSlug ? `/${session.gymSlug}` : "/";
+    return session.gymSlug ? `/${session.gymSlug}` : "/app"; // the live gym
   }
   return null;
 }

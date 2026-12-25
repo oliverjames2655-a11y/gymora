@@ -118,13 +118,16 @@ function LoginForm({ next }: { next: string | null }) {
               <button type="submit" disabled={busy} className="w-full rounded-2xl bg-brand py-3.5 font-black text-on-brand disabled:opacity-50">
                 {busy ? "Signing in…" : "Sign in"}
               </button>
-              <Link href="/reset-password" className="inline-block text-sm font-bold text-brand-ink">Forgot password?</Link>
+              <div className="flex flex-wrap justify-between gap-2 text-sm font-bold text-brand-ink">
+                <Link href="/reset-password">Forgot password?</Link>
+                <Link href="/signup">New gym? Sign up</Link>
+              </div>
             </form>
           ) : (
             <div className="mt-3 space-y-4 text-sm text-white/60">
               <p>{demo ? "Sign-in is off in local demo mode." : "Sign-in is unavailable. The frontend needs the Supabase project URL and publishable key."}</p>
               {demo && <div className="flex gap-3">
-                <Link href="/" className="rounded-xl bg-brand px-4 py-2.5 font-black text-on-brand">Gym app</Link>
+                <Link href="/app" className="rounded-xl bg-brand px-4 py-2.5 font-black text-on-brand">Gym app</Link>
                 <Link href="/vendor" className="rounded-xl border border-white/15 px-4 py-2.5 font-bold text-white">Vendor console</Link>
               </div>}
             </div>

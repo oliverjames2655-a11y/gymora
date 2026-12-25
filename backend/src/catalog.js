@@ -11,7 +11,7 @@ export const METHODS = [
   { id: "easypaisa", label: "Easypaisa" },
 ];
 
-export const METHOD_LABELS = {
+export const METHOD_LABELS = { 
   cash: "Cash",
   card: "Card",
   jazzcash: "JazzCash",

@@ -51,7 +51,7 @@ export function RequireAuth({ children, portal }: { children: ReactNode; portal:
             return;
           }
           if (session.auth && (session.staff || session.member)) {
-            sendTo("/");
+            sendTo(session.gymSlug ? `/${session.gymSlug}` : "/app");
             return;
           }
           await signOut();

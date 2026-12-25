@@ -1,9 +1,11 @@
 import { randomUUID } from "crypto";
-import { PLANS, METHODS } from "./catalog.js";
+import { METHODS } from "./catalog.js";
 import { addDays, diffDays, karachiDateKey } from "./dates.js";
 import { HttpError } from "./errors.js";
 import { validGate } from "./gate.js";
 import { notifyMemberLogin } from "./mail.js";
+import { plansFor, settingsOf } from "./gym-settings.js";
+import { unitsLeft } from "./products.js";
 
 export function normalizePhone(raw) {
   const digits = String(raw || "").replace(/\D/g, "");
@@ -25,7 +27,7 @@ export async function addMember(store, input, auth, ctx) {
   if (name.length < 2) throw new HttpError(400, "Enter the full name.");
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, "Enter a mobile like 0300-1234567.");
-  const plan = PLANS[input.plan];
+  const plan = plansFor(store.gym)[input.plan];
   if (!plan) throw new HttpError(400, "Pick a plan.");
   if (!METHODS.some((method) => method.id === input.method)) throw new HttpError(400, "Pick a payment method.");
   const email = String(input.email || "").trim().toLowerCase();
@@ -73,7 +75,7 @@ export async function addMember(store, input, auth, ctx) {
 }
 
 export async function renewMember(store, memberId, input) {
-  const plan = PLANS[input.plan];
+  const plan = plansFor(store.gym)[input.plan];
   if (!plan) throw new HttpError(400, "Pick a plan.");
   if (!METHODS.some((method) => method.id === input.method)) throw new HttpError(400, "Pick a payment method.");
   const db = await store.snapshot();
@@ -137,7 +139,8 @@ export async function checkIn(store, memberId, input) {
   });
 }
 
-export async function createOrder(store, input) {
+/** byMember: the member is buying in the app, so the gym's store switch applies. */
+export async function createOrder(store, input, { byMember = false } = {}) {
   const quantity = Number(input.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
     throw new HttpError(400, "Quantity must be between 1 and 20.");
@@ -147,16 +150,16 @@ export async function createOrder(store, input) {
   requireMember(db, input.memberId);
   const product = db.products.find((item) => item.id === input.productId);
   if (!product) throw new HttpError(404, "That item is not in the store.");
-  if (product.trackStock) {
-    const reserved = db.orders
-      .filter((order) => order.productId === product.id && order.status === "requested")
-      .reduce((sum, order) => sum + order.quantity, 0);
-    if (product.stock < reserved + quantity) throw new HttpError(400, "Not enough stock for that quantity.");
-  }
+  if (byMember && !settingsOf(store.gym).storeOpen) throw new HttpError(400, "The store is closed right now. Ask at the front desk.");
+  if (product.active === false) throw new HttpError(404, "That item is not in the store.");
+  const left = unitsLeft(product, db.orders);
+  if (product.stockStatus === "out" || left === 0) throw new HttpError(400, `${product.name} is out of stock.`);
+  if (left !== null && quantity > left) throw new HttpError(400, `Only ${left} left in stock.`);
   await store.insertOrder({
     id: randomUUID(),
     memberId: input.memberId,
     productId: product.id,
+    productName: product.name,
     quantity,
     note,
     status: "requested",

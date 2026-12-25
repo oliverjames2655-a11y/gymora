@@ -36,7 +36,7 @@ export function createAuth() {
         return null;
       },
       async staffOf() {
-        return { gymId: null };
+        return { id: null, gymId: null, role: "owner" };
       },
       async listGymStaff() {
         return [];
@@ -61,18 +61,29 @@ export function createAuth() {
     },
     // gymId null = legacy staff of the live gym, from before gym_id existed.
     async staffOf(userId) {
-      const { data, error } = await admin.from("gym_staff").select("gym_id").eq("auth_user_id", userId).eq("status", "active").limit(1);
+      const { data, error } = await admin.from("gym_staff").select("id,gym_id,role").eq("auth_user_id", userId).eq("status", "active").limit(1);
       if (error) throw new HttpError(500, `Could not check gym staff (${error.message}). Run supabase/gym-users-migration.sql.`);
-      return data.length ? { gymId: data[0].gym_id ?? null } : null;
+      return data.length ? { id: data[0].id, gymId: data[0].gym_id ?? null, role: data[0].role } : null;
     },
-    async listGymStaff() {
-      const { data, error } = await admin.from("gym_staff").select("id,name,email,role,status,gym_id,auth_user_id,created_at").order("created_at");
+    /** Every gym's users, or one gym's. */
+    async listGymStaff(gym) {
+      let query = admin.from("gym_staff").select("id,name,email,role,status,gym_id,auth_user_id,created_at").order("created_at");
+      if (gym) query = gym.live ? query.or(`gym_id.eq.${gym.id},gym_id.is.null`) : query.eq("gym_id", gym.id);
+      const { data, error } = await query;
       if (error) throw new HttpError(500, `Could not read gym users (${error.message}). Run supabase/gym-users-migration.sql.`);
       return data.map((row) => ({ id: row.id, name: row.name, email: row.email, role: row.role, status: row.status, gymId: row.gym_id, loginLinked: Boolean(row.auth_user_id), createdAt: row.created_at }));
     },
     async addGymStaff({ gymId, name, email, role, authUserId }) {
       const { error } = await admin.from("gym_staff").insert({ gym_id: gymId, name, email, role, status: "active", auth_user_id: authUserId });
       if (error) throw new HttpError(error.code === "23505" ? 409 : 500, error.code === "23505" ? "This email or login is already a gym user." : `Could not save the gym user (${error.message}).`);
+    },
+    async updateGymStaff(id, patch) {
+      const { error } = await admin.from("gym_staff").update(patch).eq("id", id);
+      if (error) throw new HttpError(500, `Could not save the gym user (${error.message}).`);
+    },
+    async deleteLogin(userId) {
+      const { error } = await admin.auth.admin.deleteUser(userId);
+      if (error) throw error;
     },
     createLogin: (email, password, options) => provisionLogin(admin, email, password, options),
   };

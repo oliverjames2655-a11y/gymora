@@ -89,7 +89,7 @@ export function buildVendorState(vdb, gymDb, actor, mode) {
       gymName: gymNameById.get(term.gymId) ?? "Removed gym",
       planName: planById.get(term.plan)?.name ?? term.plan,
       cycleLabel: CYCLES[term.cycle]?.label ?? term.cycle,
-      createdByName: userById.get(term.createdBy)?.name ?? "Removed user",
+      createdByName: userById.get(term.createdBy)?.name ?? (term.createdBy ? "Removed user" : "Website signup or removed user"),
       state,
       monthlyValue: monthlyValue(term),
     };

@@ -5,7 +5,7 @@ export const SURFACES = ["slate", "gray", "zinc", "neutral", "stone", "soho", "v
 export const BRAND_DEFAULTS = { primaryColor: "#d6ff3f", secondaryColor: "#38bdf8", surface: "zinc" };
 
 // Top-level app routes a gym slug must not shadow.
-const RESERVED = new Set(["api", "login", "logout", "vendor", "reset-password", "check-in", "gate", "admin", "_next", "favicon.ico"]);
+const RESERVED = new Set(["api", "login", "logout", "vendor", "reset-password", "check-in", "gate", "admin", "_next", "favicon.ico", "app", "signup", "pricing", "about", "contact", "terms", "privacy", "help", "blog"]);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const LOGO = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/]+=*$/i;

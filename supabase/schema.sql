@@ -219,3 +219,57 @@ create index if not exists payments_gym_idx on payments (gym_id);
 create index if not exists checkins_gym_idx on checkins (gym_id, at desc);
 create index if not exists products_gym_idx on products (gym_id);
 create index if not exists orders_gym_idx   on orders (gym_id);
+
+-- Exercise routines (same as supabase/routines-migration.sql).
+create table if not exists routines (
+  id uuid primary key default gen_random_uuid(),
+  gym_id uuid not null references gyms(id) on delete cascade,
+  name text not null,
+  level text not null check (level in ('beginner', 'advanced', 'pro')),
+  note text not null default '',
+  days jsonb not null, -- seven days, Monday first: { off, title, exercises: [{ id, name, sets, reps, rest, note }] }
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists workouts (
+  member_id uuid not null references members(id) on delete cascade,
+  date date not null,
+  gym_id uuid not null references gyms(id) on delete cascade,
+  done jsonb not null default '[]'::jsonb, -- ids of the exercises ticked that day
+  primary key (member_id, date)
+);
+
+alter table members add column if not exists routine_id uuid references routines(id) on delete set null;
+alter table members add column if not exists routine_assigned_on date;
+
+create index if not exists routines_gym_idx on routines (gym_id);
+create index if not exists workouts_gym_idx on workouts (gym_id, date);
+create index if not exists members_routine_idx on members (routine_id);
+
+-- Only the API's service role key can read or write these.
+alter table routines enable row level security;
+alter table workouts enable row level security;
+grant select, insert, update, delete on routines, workouts to service_role;
+
+-- Gym settings and store products (same as supabase/store-settings-migration.sql).
+alter table gyms add column if not exists settings jsonb not null default '{}'::jsonb;
+
+alter table products add column if not exists active boolean not null default true;
+alter table products add column if not exists stock_status text not null default 'auto' check (stock_status in ('auto', 'low', 'out'));
+alter table products add column if not exists image_version text;
+alter table products drop constraint if exists products_category_check;
+alter table products add constraint products_category_check check (category in ('pt', 'diet', 'protein', 'gear'));
+
+-- The product's name on the day it was bought, so a later rename does not change the history.
+alter table orders add column if not exists product_name text;
+update orders set product_name = products.name from products where products.id = orders.product_id and orders.product_name is null;
+
+-- Photos live apart from products, so loading the store does not load every photo.
+create table if not exists product_images (
+  product_id text primary key,
+  gym_id uuid not null references gyms(id) on delete cascade,
+  image text not null
+);
+alter table product_images enable row level security;
+grant select, insert, update, delete on product_images to service_role;

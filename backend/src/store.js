@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
 import { buildSeed } from "./seed.js";
 import { PRODUCTS } from "./catalog.js";
+import { addDays, karachiDateKey, weekMonday } from "./dates.js";
 import { HttpError } from "./errors.js";
 
 const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "db.json");
@@ -20,12 +21,12 @@ function readLocal() {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!Array.isArray(parsed.members) || parsed.members.length === 0) throw new Error("empty");
-    return parsed;
+    return { routines: [], workouts: [], productImages: [], ...parsed };
   } catch {
     const seeded = buildSeed();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(seeded, null, 2));
-    return seeded;
+    return { routines: [], workouts: [], productImages: [], ...seeded };
   }
 }
 
@@ -45,6 +46,7 @@ function createMemoryStore() {
     async snapshot() {
       return structuredClone(db);
     },
+    productImage: async (productId) => db.productImages.find((item) => item.productId === productId)?.image ?? null,
     /** The same store, limited to one gym's rows. */
     forGym(gym) {
       const mine = ownedBy(gym);
@@ -59,13 +61,14 @@ function createMemoryStore() {
       };
       return {
         mode: "local",
+        gym,
         async snapshot() {
           if (!gym.live && !db.products.some(mine)) {
             db.products.push(...starterProducts(gym));
             save();
           }
           const pick = (table) => structuredClone(db[table].filter(mine));
-          return { members: pick("members"), payments: pick("payments"), checkins: pick("checkins"), products: pick("products"), orders: pick("orders") };
+          return { members: pick("members"), payments: pick("payments"), checkins: pick("checkins"), products: pick("products"), orders: pick("orders"), routines: pick("routines"), workouts: pick("workouts") };
         },
         insertMember: async (row) => push("members", row),
         insertPayment: async (row) => push("payments", row),
@@ -79,8 +82,35 @@ function createMemoryStore() {
           Object.assign(find("orders", id, "Request"), patch);
           save();
         },
+        insertProduct: async (row) => push("products", row),
+        async saveProductImage(productId, image) {
+          db.productImages = db.productImages.filter((item) => item.productId !== productId);
+          if (image) push("productImages", { productId, image });
+          else save();
+        },
         async updateProduct(id, patch) {
           Object.assign(find("products", id, "Product"), patch);
+          save();
+        },
+        insertRoutine: async (row) => push("routines", row),
+        async updateRoutine(id, patch) {
+          Object.assign(find("routines", id, "Routine"), patch);
+          save();
+        },
+        async deleteRoutine(id) {
+          const row = find("routines", id, "Routine");
+          db.routines = db.routines.filter((item) => item !== row);
+          for (const member of db.members) if (member.routineId === id) Object.assign(member, { routineId: null, routineAssignedOn: null });
+          save();
+        },
+        async assignRoutine(memberIds, patch) {
+          for (const id of memberIds) Object.assign(find("members", id, "Member"), patch);
+          save();
+        },
+        async saveWorkout(row) {
+          const existing = db.workouts.find((item) => item.memberId === row.memberId && item.date === row.date);
+          if (!existing) return push("workouts", row);
+          existing.done = row.done;
           save();
         },
         gymOwner: async () => envOwner(),
@@ -102,6 +132,8 @@ function mapMember(row) {
     plan: row.plan,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
+    routineId: row.routine_id ?? null,
+    routineAssignedOn: row.routine_assigned_on ?? null,
   };
 }
 
@@ -135,6 +167,9 @@ function mapProduct(row) {
     trackStock: row.track_stock,
     stock: row.stock,
     sortOrder: row.sort_order,
+    active: row.active ?? true,
+    stockStatus: row.stock_status ?? "auto",
+    imageVersion: row.image_version ?? null,
     gymId: row.gym_id ?? null,
   };
 }
@@ -144,6 +179,7 @@ function mapOrder(row) {
     id: row.id,
     memberId: row.member_id,
     productId: row.product_id,
+    productName: row.product_name ?? null,
     quantity: row.quantity,
     note: row.note ?? "",
     status: row.status,
@@ -151,6 +187,14 @@ function mapOrder(row) {
     createdAt: row.created_at,
     gymId: row.gym_id ?? null,
   };
+}
+
+function mapRoutine(row) {
+  return { id: row.id, gymId: row.gym_id, name: row.name, level: row.level, note: row.note, days: row.days, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+
+function routineRow(patch) {
+  return { name: patch.name, level: patch.level, note: patch.note, days: patch.days, updated_at: patch.updatedAt };
 }
 
 function productRow(product) {
@@ -169,6 +213,16 @@ function productRow(product) {
   };
 }
 
+const PRODUCT_COLUMNS = {
+  name: "name", category: "category", description: "description", price: "price", unit: "unit", emoji: "emoji",
+  trackStock: "track_stock", stock: "stock", active: "active", stockStatus: "stock_status", imageVersion: "image_version",
+};
+
+/** Only the columns in the patch, so a stock change works before store-settings-migration.sql is run. */
+function productColumns(patch) {
+  return Object.fromEntries(Object.entries(PRODUCT_COLUMNS).filter(([key]) => patch[key] !== undefined).map(([key, column]) => [column, patch[key]]));
+}
+
 function memberRow(member) {
   return {
     id: member.id,
@@ -184,7 +238,15 @@ function memberRow(member) {
   };
 }
 
+const noTable = (error) => ["PGRST205", "42P01"].includes(error.code);
+
 function throwDb(error) {
+  if (/routine|workouts/.test(error.message || "") && (noTable(error) || ["PGRST204", "42703"].includes(error.code))) {
+    throw new HttpError(503, `Exercise routines are not set up yet. Run supabase/routines-migration.sql in the Supabase SQL editor. (${error.code})`);
+  }
+  if (/product_images|image_version|stock_status|'active' column|products_category_check/.test(error.message || "")) {
+    throw new HttpError(503, `The new store options are not set up yet. Run supabase/store-settings-migration.sql in the Supabase SQL editor. (${error.code})`);
+  }
   if (/gym_id/.test(error.message || "")) {
     throw new HttpError(500, `Gym data columns are missing. Run supabase/gym-data-migration.sql in the Supabase SQL editor, then restart the API. (${error.code ?? "no code"}: ${error.message})`);
   }
@@ -252,7 +314,7 @@ async function createSupabaseStore() {
   const read = async (queries) => {
     const results = await Promise.all(queries);
     for (const result of results) if (result.error) throwDb(result.error);
-    const [members, payments, checkins, products, orders] = results.map((result) => result.data);
+    const [members, payments, checkins, products, orders = []] = results.map((result) => result.data);
     return {
       members: members.map(mapMember),
       payments: payments.map(mapPayment),
@@ -274,6 +336,11 @@ async function createSupabaseStore() {
         supabase.from("orders").select("*"),
       ]);
     },
+    async productImage(productId) {
+      const { data, error } = await supabase.from("product_images").select("image").eq("product_id", productId).limit(1);
+      if (error) throwDb(error);
+      return data[0]?.image ?? null;
+    },
     /** The same store, limited to one gym's rows. */
     forGym(gym) {
       // gym.id is a uuid from our own gyms table, safe inside the filter string.
@@ -286,16 +353,43 @@ async function createSupabaseStore() {
         const { error } = await mine(supabase.from(table).update(row).eq("id", id));
         if (error) throwDb(error);
       };
+      // Until routines-migration.sql is run, the rest of the app works and routines are simply empty.
+      const readRoutines = async () => {
+        const { data, error } = await mine(supabase.from("routines").select("*"));
+        if (error && !noTable(error)) throwDb(error);
+        return (data ?? []).map(mapRoutine);
+      };
+      const readOrders = async () => {
+        const rows = [];
+        for (let start = 0; ; start += 1000) { // the API returns 1,000 rows at most
+          const { data, error } = await mine(supabase.from("orders").select("*")).order("id").range(start, start + 999);
+          if (error) throwDb(error);
+          rows.push(...data.map(mapOrder));
+          if (data.length < 1000) return rows;
+        }
+      };
+      const readWorkouts = async () => {
+        const rows = [];
+        const from = weekMonday(karachiDateKey());
+        for (let start = 0; ; start += 1000) { // the API returns 1,000 rows at most
+          const { data, error } = await mine(supabase.from("workouts").select("*").gte("date", from).lte("date", addDays(from, 6)))
+            .order("member_id").order("date").range(start, start + 999);
+          if (error && !noTable(error)) throwDb(error);
+          rows.push(...(data ?? []).map((row) => ({ memberId: row.member_id, date: row.date, done: row.done })));
+          if ((data ?? []).length < 1000) return rows;
+        }
+      };
       return {
         mode: "supabase",
+        gym,
         async snapshot() {
-          const db = await read([
+          const [db, orders, routines, workouts] = await Promise.all([read([
             mine(supabase.from("members").select("*")),
             mine(supabase.from("payments").select("*")),
             mine(supabase.from("checkins").select("*").gte("at", since())),
             mine(supabase.from("products").select("*")),
-            mine(supabase.from("orders").select("*")),
-          ]);
+          ]), readOrders(), readRoutines(), readWorkouts()]);
+          Object.assign(db, { orders, routines, workouts });
           if (!gym.live && !db.products.length) {
             const starter = starterProducts(gym);
             const { error } = await supabase.from("products").upsert(starter.map(productRow), { onConflict: "id", ignoreDuplicates: true });
@@ -325,18 +419,52 @@ async function createSupabaseStore() {
           created_at: row.createdAt,
         }),
         insertCheckin: (row) => insert("checkins", { id: row.id, member_id: row.memberId, at: row.at, source: row.source }),
-        insertOrder: (row) => insert("orders", {
-          id: row.id,
-          member_id: row.memberId,
-          product_id: row.productId,
-          quantity: row.quantity,
-          note: row.note,
-          status: row.status,
-          amount: row.amount,
-          created_at: row.createdAt,
-        }),
+        async insertOrder(row) {
+          const order = {
+            id: row.id,
+            member_id: row.memberId,
+            product_id: row.productId,
+            quantity: row.quantity,
+            note: row.note,
+            status: row.status,
+            amount: row.amount,
+            created_at: row.createdAt,
+            gym_id: gym.id,
+          };
+          let { error } = await supabase.from("orders").insert({ ...order, product_name: row.productName });
+          // Until store-settings-migration.sql is run, members can still buy; only the saved name is missing.
+          if (error?.code === "PGRST204") ({ error } = await supabase.from("orders").insert(order));
+          if (error) throwDb(error);
+        },
         updateOrder: (id, patch) => update("orders", id, { status: patch.status }),
-        updateProduct: (id, patch) => update("products", id, { stock: patch.stock }),
+        updateProduct: (id, patch) => update("products", id, productColumns(patch)),
+        insertProduct: (row) => insert("products", { ...productRow(row), ...productColumns(row) }),
+        async saveProductImage(productId, image) {
+          const { error } = image
+            ? await supabase.from("product_images").upsert({ product_id: productId, gym_id: gym.id, image }, { onConflict: "product_id" })
+            : await mine(supabase.from("product_images").delete().eq("product_id", productId));
+          if (error) throwDb(error);
+        },
+        insertRoutine: (row) => insert("routines", { id: row.id, ...routineRow(row), created_at: row.createdAt }),
+        updateRoutine: (id, patch) => update("routines", id, routineRow(patch)),
+        async deleteRoutine(id) {
+          // Members on it are taken off by the foreign key (on delete set null).
+          const { error } = await mine(supabase.from("routines").delete().eq("id", id));
+          if (error) throwDb(error);
+        },
+        async assignRoutine(memberIds, patch) {
+          for (let i = 0; i < memberIds.length; i += 100) {
+            const { error } = await mine(supabase.from("members")
+              .update({ routine_id: patch.routineId, routine_assigned_on: patch.routineAssignedOn })
+              .in("id", memberIds.slice(i, i + 100)));
+            if (error) throwDb(error);
+          }
+        },
+        async saveWorkout(row) {
+          const { error } = await supabase.from("workouts")
+            .upsert({ member_id: row.memberId, date: row.date, done: row.done, gym_id: gym.id }, { onConflict: "member_id,date" });
+          if (error) throwDb(error);
+        },
         async gymOwner() {
           const { data: rows, error } = await supabase.from("gym_staff").select("name,email,role,gym_id").eq("status", "active");
           if (error) throwDb(error);

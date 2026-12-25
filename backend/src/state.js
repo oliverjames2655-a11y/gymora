@@ -1,5 +1,7 @@
 import { PLANS, METHOD_LABELS } from "./catalog.js";
-import { addDays, diffDays, karachiDateKey, karachiHour, monthKey, monthLabel } from "./dates.js";
+import { gymDetails, plansFor, settingsOf } from "./gym-settings.js";
+import { availability, unitsLeft } from "./products.js";
+import { addDays, diffDays, karachiDateKey, karachiHour, monthKey, monthLabel, weekMonday } from "./dates.js";
 
 const COLORS = ["#3b82f6", "#f59e0b", "#22c55e", "#14b8a6", "#ec4899", "#8b5cf6", "#ef4444", "#0ea5e9", "#f97316", "#84cc16"];
 
@@ -14,22 +16,13 @@ function initials(name) {
   return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
 }
 
-function weekMonday(dateStr) {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const day = dt.getUTCDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  dt.setUTCDate(dt.getUTCDate() + diff);
-  return dt.toISOString().slice(0, 10);
-}
-
 function countWeek(dates, monday) {
   let count = 0;
   for (let i = 0; i < 7; i += 1) if (dates.has(addDays(monday, i))) count += 1;
   return count;
 }
 
-export function buildState(db, mode) {
+export function buildState(db, mode, gym, isOwner = false) {
   const today = karachiDateKey();
   const month = monthKey(today);
   const stamped = db.checkins.map((checkin) => ({
@@ -51,6 +44,12 @@ export function buildState(db, mode) {
     }
   }
 
+  const thisMonday = weekMonday(today);
+  const doneByMember = new Map();
+  for (const workout of db.workouts) {
+    if (workout.date >= thisMonday) doneByMember.set(workout.memberId, { ...doneByMember.get(workout.memberId), [workout.date]: workout.done });
+  }
+
   const members = db.members.map((member) => {
     const visits = (checkinsByMember.get(member.id) ?? []).slice().sort((a, b) => b.at.localeCompare(a.at));
     const visitDates = [...new Set(visits.map((visit) => visit.day))].sort();
@@ -59,7 +58,6 @@ export function buildState(db, mode) {
     const daysAbsent = visits[0] ? diffDays(visits[0].day, today) : null;
     const daysLeft = diffDays(today, member.endsOn);
     const status = daysLeft < 0 ? "expired" : daysLeft <= 6 ? "expiring" : "active";
-    const thisMonday = weekMonday(today);
     let streakWeeks = 0;
     let cursor = addDays(thisMonday, -7);
     while (countWeek(dateSet, cursor) >= 4 && streakWeeks < 52) {
@@ -97,6 +95,9 @@ export function buildState(db, mode) {
       streakThisWeek,
       visitDates,
       recentVisits: visits.slice(0, 40).map((visit) => ({ at: visit.at, source: visit.source })),
+      routineId: member.routineId ?? null,
+      routineAssignedOn: member.routineAssignedOn ?? null,
+      weekDone: doneByMember.get(member.id) ?? {},
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -132,7 +133,7 @@ export function buildState(db, mode) {
       memberInitials: member?.initials ?? "?",
       memberColor: member?.color ?? "#64748b",
       productId: order.productId,
-      productName: product?.name ?? "Item",
+      productName: order.productName ?? product?.name ?? "Item",
       emoji: product?.emoji ?? "🛒",
       category: product?.category ?? "protein",
       quantity: order.quantity,
@@ -143,17 +144,25 @@ export function buildState(db, mode) {
     };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const products = db.products.slice().sort((a, b) => a.sortOrder - b.sortOrder).map((product) => ({
-    id: product.id,
-    name: product.name,
-    category: product.category,
-    description: product.description,
-    price: product.price,
-    unit: product.unit,
-    emoji: product.emoji,
-    trackStock: product.trackStock,
-    stock: product.stock,
-  }));
+  const products = db.products.slice().sort((a, b) => a.sortOrder - b.sortOrder).map((product) => {
+    const left = unitsLeft(product, db.orders);
+    return {
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      description: product.description,
+      price: product.price,
+      unit: product.unit,
+      emoji: product.emoji,
+      trackStock: product.trackStock,
+      stock: product.stock,
+      left,
+      availability: availability(product, left, settingsOf(gym).lowStockAt),
+      stockStatus: product.stockStatus ?? "auto",
+      active: product.active ?? true,
+      imageVersion: product.imageVersion ?? null,
+    };
+  });
 
   const checkins14 = [];
   for (let ago = 13; ago >= 0; ago -= 1) {
@@ -184,7 +193,8 @@ export function buildState(db, mode) {
     today,
     monthLabel: monthLabel(),
     gymQuiet: current < peak * 0.35,
-    plans: Object.values(PLANS),
+    gym: gymDetails(gym, isOwner),
+    plans: Object.values(plansFor(gym)),
     methods: [
       { id: "cash", label: "Cash" },
       { id: "card", label: "Card" },
@@ -198,6 +208,9 @@ export function buildState(db, mode) {
     checkins14,
     hours,
     todayCheckins,
+    routines: db.routines
+      .map(({ id, name, level, note, days, updatedAt }) => ({ id, name, level, note, days, updatedAt }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     revenue: { memberships, addons, total: memberships + addons },
   };
 }

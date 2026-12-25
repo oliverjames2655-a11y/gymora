@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { MessageCircle, Phone, Plus, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { daysLabel, lastSeen, longDate, rs, SOURCE, visitLabel, waLink } from "@/lib/format";
-import type { Member } from "@/lib/types";
+import type { Member, Order } from "@/lib/types";
 import { useGym } from "./GymProvider";
+import { PurchaseHistory } from "./PurchaseHistory";
+import { MemberRoutine } from "./RoutinesView";
 import { AddSheet, GrantLoginSheet, RenewSheet } from "./sheets";
 import { Avatar, Card, StatusPill } from "./ui";
 
@@ -73,6 +75,7 @@ export function MembersView() {
           member={selected}
           today={data.today}
           payments={data.payments.filter((payment) => payment.memberId === selected.id)}
+          orders={data.orders.filter((order) => order.memberId === selected.id)}
           pending={pending}
           onClose={() => setOpenId(null)}
           onCheckIn={() => run(() => api.checkIn(selected.id, { source: "desk" }), `${selected.firstName} checked in`)}
@@ -90,6 +93,7 @@ function MemberSheet({
   member,
   today,
   payments,
+  orders,
   pending,
   onClose,
   onCheckIn,
@@ -99,6 +103,7 @@ function MemberSheet({
   member: Member;
   today: string;
   payments: { id: string; planLabel: string; methodLabel: string; periodStart: string; periodEnd: string; amount: number }[];
+  orders: Order[];
   pending: boolean;
   onClose: () => void;
   onCheckIn: () => void;
@@ -133,6 +138,7 @@ function MemberSheet({
           <Row label="Phone" value={member.phone} />
           <Row label="Email" value={member.email || "—"} />
         </Card>
+        <MemberRoutine member={member} />
         <div className="mt-3 grid grid-cols-2 gap-2">
           <a href={`tel:${member.phone}`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-surface-6 py-3 font-bold"><Phone size={16} /> Call</a>
           <a href={waLink(member.phone, `Assalam o Alaikum ${member.firstName}!`)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1faa59] py-3 font-bold text-[#fff]"><MessageCircle size={16} /> WhatsApp</a>
@@ -155,6 +161,8 @@ function MemberSheet({
             </div>
           ))}
         </div>
+        <h3 className="mt-5 mb-2 text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Store purchases</h3>
+        <PurchaseHistory orders={orders} today={today} />
         <h3 className="mt-5 text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Payments</h3>
         <div className="mt-2 space-y-2">
           {payments.map((payment) => (

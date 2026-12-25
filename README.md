@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The API listens on http://localhost:4000.
+Open http://localhost:3000. The API listens on http://localhost:4400.
 
 Without Supabase keys, the API seeds `backend/data/db.json` the first time it starts. Delete that file to reset the demo.
 
@@ -53,13 +53,38 @@ For **Forgot password**, enable the Email provider and add your exact reset URL 
 
 Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000. The gate QR changes every 30 seconds. The member check-in page is `/check-in?code=...`.
 
+## Landing page and signup
+
+`/` is the public landing page. Its prices come from **Vendor → Plans** (`GET /api/plans`), so editing a plan there updates the page within about a minute. Plans taken off sale disappear from it.
+
+`/signup` lets a visitor pick a plan, enter their gym and choose its look. `POST /api/signup` creates the gym on a 14-day trial of that plan and emails the owner's login. It takes no payment and makes no invoice: the chosen monthly or yearly billing is noted in **Vendor → Activity**, and the vendor collects payment and uses **Change plan** to convert the trial. The password goes only to the email address, an email that already has a login is refused, and signups are limited to 5 a day per visitor and 40 a day in total (`backend/src/vendor/signup.js`).
+
 ## Gym white labeling
 
-Every gym has its own address: `http://localhost:3000/<gym-slug>` (for example `/gympulse-dha`). `/` opens the live gym. In **Vendor → Gyms → Onboard gym** (or **Edit** on a gym page) set the address, upload a logo, and pick the primary and secondary colours (fixed swatches or a custom colour) and a surface palette. The owner and member apps at that address use the logo and colours, with a dark/light switch in the header. The vendor console keeps its own look and also has the switch.
+Every gym has its own address: `http://localhost:3000/<gym-slug>` (for example `/gympulse-dha`). `/app` opens the live gym. In **Vendor → Gyms → Onboard gym** (or **Edit** on a gym page) set the address, upload a logo, and pick the primary and secondary colours (fixed swatches or a custom colour) and a surface palette. The owner and member apps at that address use the logo and colours, with a dark/light switch in the header. The vendor console keeps its own look and also has the switch.
 
 For an existing Supabase project, run `supabase/branding-migration.sql` once in the SQL editor. It only adds columns and fills addresses from gym names.
 
 Each gym has its own data: members, payments, check-ins, store items and requests carry a `gym_id`, and the API only reads and writes the rows of the gym whose address the app is open at. A gym user only gets in at their own gym's address; a member only at the gym they joined. A newly onboarded gym's portal opens right away with no members and the standard store price list (stock 0). For an existing Supabase project, run `supabase/gym-data-migration.sql` once: it adds the columns, gives every existing row to the live gym, and makes a mobile number unique per gym instead of across all gyms. It deletes no rows.
+
+## Gym users, settings and store
+
+A gym has two roles. An **owner** can do everything and also sees **Users** and **Settings** (on a phone, behind the gear button). **Staff** run members, routines, the store and payments; the API refuses them users and settings.
+
+- **Users:** the owner adds owners or staff with an email and password, changes roles, and turns access off. An email that already has a login is refused, and owners cannot change their own role or access.
+- **Settings:** gym name, logo, theme and contacts, the timings/address/WhatsApp members see, membership fees, whether members can order, and the low stock limit. The web address does not change with the name.
+- **Store:** owners and staff add products with a photo (shrunk in the browser, kept in `product_images`). **Out of stock** stops members buying; **Low stock** labels the item, and it also turns on by itself at the limit. Members can never order more than the units left. Hiding a product keeps past purchases.
+- **Purchase history:** per member in **Store → History** and on the member's page. The API sends a member only their own.
+
+For an existing Supabase project, run `supabase/store-settings-migration.sql` once. Until then the store and members keep working, but adding or editing products and saving new settings is refused with a message naming the file.
+
+## Exercise routines
+
+In the **Routines** tab the gym makes day-wise routines at three levels (beginner, advanced, pro): each day is a workout or an off day, and every exercise has sets, reps, rest and a tip. Start from a ready-made week or from scratch, then assign it to members from the routine or from a member's page. Editing a routine changes it for everyone on it; duplicate it first to change it for one member.
+
+Members only see their own routine, in the **Workout** tab: the week, each day's exercises, and a step-by-step player with a rest timer. They can tick exercises for this week up to today, and the gym sees how many workouts they finished.
+
+For an existing Supabase project, run `supabase/routines-migration.sql` once. Until then the rest of the app works and routines stay empty.
 
 ## Vendor console
 
@@ -71,7 +96,7 @@ Each gym has its own data: members, payments, check-ins, store items and request
 
 Roles: Owner and Admin can do everything. Account managers onboard gyms, change plans and record payments. Support can only add notes. Viewers are read-only. The API checks the role on every change.
 
-"GymPulse DHA" is the demo gym app itself. Suspending or cancelling its license blocks the gym app at `/` and makes its write endpoints return 403.
+"GymPulse DHA" is the demo gym app itself. Suspending or cancelling its license blocks the gym app at `/app` and makes its write endpoints return 403.
 
 Without Supabase, vendor data lives in `backend/data/vendor.json`; delete it and restart the API to reset. With Supabase, the vendor tables come from the same `supabase/schema.sql`.
 

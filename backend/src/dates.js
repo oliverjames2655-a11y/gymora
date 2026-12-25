@@ -33,6 +33,15 @@ export function diffDays(from, to) {
   return Math.round((b - a) / 86400000);
 }
 
+/** 0 = Monday … 6 = Sunday. */
+export function dayIndex(iso) {
+  return (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+export function weekMonday(iso) {
+  return addDays(iso, -dayIndex(iso));
+}
+
 export function atKarachi(dateStr, hour, minute) {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d, hour - 5, minute, 0, 0)).toISOString();

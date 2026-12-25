@@ -34,18 +34,70 @@ export type Member = {
   streakThisWeek: number;
   visitDates: string[];
   recentVisits: { at: string; source: CheckinSource }[];
+  routineId: string | null;
+  routineAssignedOn: string | null;
+  /** This week's ticked exercise ids, by date. */
+  weekDone: Record<string, string[]>;
+};
+
+export type Level = "beginner" | "advanced" | "pro";
+
+export type Exercise = { id: string; name: string; sets: number; reps: string; rest: number; note: string };
+
+export type RoutineDay = { off: boolean; title: string; exercises: Exercise[] };
+
+export type Routine = {
+  id: string;
+  name: string;
+  level: Level;
+  note: string;
+  /** Seven days, Monday first. */
+  days: RoutineDay[];
+  updatedAt: string;
 };
 
 export type Product = {
   id: string;
   name: string;
-  category: "pt" | "diet" | "protein";
+  category: "pt" | "diet" | "protein" | "gear";
   description: string;
   price: number;
   unit: string;
   emoji: string;
   trackStock: boolean;
   stock: number | null;
+  /** Stock minus open requests; null when the item has no stock count. */
+  left: number | null;
+  /** What members see, from the switches and the count. */
+  availability: "in" | "low" | "out";
+  stockStatus: "auto" | "low" | "out";
+  active: boolean;
+  imageVersion: string | null;
+};
+
+export type StaffUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: "owner" | "desk";
+  roleLabel: string;
+  status: "active" | "disabled";
+  loginLinked: boolean;
+  createdAt: string;
+};
+
+export type GymDetails = {
+  name: string;
+  city: string;
+  address: string;
+  hours: string;
+  deskPhone: string;
+  lowStockAt: number;
+  storeOpen: boolean;
+  /** The owner's own contacts: only sent to owners. */
+  ownerName?: string;
+  phone?: string;
+  email?: string | null;
 };
 
 export type Order = {
@@ -89,6 +141,8 @@ export type License = {
 
 export type Viewer = {
   kind: "staff" | "member";
+  role: "owner" | "desk" | null;
+  staffId: string | null;
   memberId: string | null;
   demo: boolean;
 };
@@ -112,9 +166,13 @@ export type AppState = {
   today: string;
   monthLabel: string;
   gymQuiet: boolean;
+  gym: GymDetails;
+  /** The gym's logins: only sent to owners. */
+  users?: StaffUser[];
   plans: { id: PlanId; label: string; price: number; days: number }[];
   methods: { id: Exclude<MethodId, "demo">; label: string }[];
   members: Member[];
+  routines: Routine[];
   products: Product[];
   orders: Order[];
   payments: Payment[];

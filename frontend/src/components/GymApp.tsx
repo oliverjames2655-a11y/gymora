@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, CircleUser, CreditCard, House, LayoutGrid, Store, Users } from "lucide-react";
+import { CalendarDays, CircleUser, CreditCard, Dumbbell, House, LayoutGrid, Settings, Store, UserCog, Users } from "lucide-react";
 import { SignOutButton } from "./SignOutButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { DashboardView } from "./DashboardView";
@@ -9,25 +9,36 @@ import { useGym } from "./GymProvider";
 import { MemberView } from "./MemberView";
 import { MembersView } from "./MembersView";
 import { PaymentsView } from "./PaymentsView";
+import { RoutinesView } from "./RoutinesView";
+import { SettingsView } from "./SettingsView";
 import { StoreView } from "./StoreView";
+import { UsersView } from "./UsersView";
 import { Frame, Logo, Splash } from "./ui";
 
 const OWNER = [
   ["dashboard", "Dashboard", LayoutGrid],
   ["members", "Members", Users],
+  ["routines", "Routines", Dumbbell],
   ["store", "Store", Store],
   ["payments", "Payments", CreditCard],
 ] as const;
 
+// In the sidebar on a computer; behind the gear button on a phone, where the bottom bar is full.
+const OWNER_ONLY = [
+  ["users", "Users", UserCog],
+  ["settings", "Settings", Settings],
+] as const;
+
 const MEMBER = [
   ["home", "Home", House],
+  ["workout", "Workout", Dumbbell],
   ["visits", "Visits", CalendarDays],
   ["store", "Store", Store],
   ["account", "Account", CircleUser],
 ] as const;
 
 export function GymApp() {
-  const { data, error, role, tab, setTab, refresh } = useGym();
+  const { data, error, role, isOwner, tab, setTab, refresh } = useGym();
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -52,6 +63,8 @@ export function GymApp() {
 
   const nav = role === "owner" ? OWNER : MEMBER;
 
+  const ownerTab = isOwner && OWNER_ONLY.some(([id]) => id === tab);
+
   const badge = (
     <span className="rounded-full border border-brand/50 px-2.5 py-1 text-[10px] font-bold tracking-wide text-brand-ink">
       {data.mode === "supabase" ? "LIVE · SUPABASE" : "LOCAL · DEMO"}
@@ -63,7 +76,7 @@ export function GymApp() {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/10 bg-surface-1 px-4 py-6 lg:flex">
         <div className="px-2"><Logo /></div>
         <nav className="mt-8 space-y-1">
-          {nav.map(([id, label, Icon]) => {
+          {[...nav, ...(isOwner ? OWNER_ONLY : [])].map(([id, label, Icon]) => {
             const active = tab === id;
             return (
               <button key={id} type="button" aria-current={active ? "page" : undefined} onClick={() => setTab(id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${active ? "bg-brand/15 text-brand-ink" : "text-white/60 hover:bg-white/5 hover:text-white"}`}>
@@ -84,25 +97,42 @@ export function GymApp() {
         <header className="flex items-center justify-between gap-3 py-4 lg:hidden">
           <Logo />
           <div className="flex shrink-0 items-center gap-2">
+            {isOwner && (
+              <button type="button" aria-label="Settings and users" onClick={() => setTab("settings")} className={`grid h-9 w-9 place-items-center rounded-full border ${ownerTab ? "border-brand/50 bg-brand/15 text-brand-ink" : "border-white/10 bg-white/[0.06] text-white/75"}`}>
+                <Settings size={17} />
+              </button>
+            )}
             <ThemeToggle />
             <span className="hidden min-[420px]:inline">{badge}</span>
             {!data.viewer.demo && <SignOutButton />}
           </div>
         </header>
         <div className="lg:pt-8">
+          {ownerTab && (
+            <div className="mb-4 flex gap-2 lg:hidden">
+              {OWNER_ONLY.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`rounded-2xl px-4 py-3 ${tab === id ? "bg-brand text-on-brand" : "bg-surface-5 text-white/75"}`}>
+                  <span className="text-sm font-bold">{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {isOwner && tab === "users" && <UsersView />}
+          {isOwner && tab === "settings" && <SettingsView />}
           {role === "owner" && tab === "dashboard" && <DashboardView />}
           {role === "owner" && tab === "members" && <MembersView />}
+          {role === "owner" && tab === "routines" && <RoutinesView />}
           {role === "owner" && tab === "store" && <StoreView />}
           {role === "owner" && tab === "payments" && <PaymentsView />}
           {role === "member" && <MemberView />}
         </div>
-        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-[430px] -translate-x-1/2 grid-cols-4 border-t border-white/10 bg-surface-0/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-[430px] -translate-x-1/2 grid-cols-5 border-t border-white/10 bg-surface-0/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
           {nav.map(([id, label, Icon]) => {
             const active = tab === id;
             return (
-              <button key={id} type="button" aria-current={active ? "page" : undefined} onClick={() => setTab(id)} className={`flex flex-col items-center gap-1 py-1 text-[11px] font-semibold transition-colors ${active ? "text-brand-ink" : "text-white/40"}`}>
+              <button key={id} type="button" aria-current={active ? "page" : undefined} onClick={() => setTab(id)} className={`flex flex-col items-center gap-1 py-1 font-semibold transition-colors ${active ? "text-brand-ink" : "text-white/40"}`}>
                 <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? "bg-brand/15" : ""}`}><Icon size={20} /></span>
-                {label}
+                <span className="text-[11px]">{label}</span>
               </button>
             );
           })}

@@ -1,0 +1,45 @@
+/* Registered so the page glides between two gyms' colours instead of jumping. */
+@property --brand { syntax: "<color>"; inherits: true; initial-value: #d6ff3f; }
+@property --brand-2 { syntax: "<color>"; inherits: true; initial-value: #7dd3fc; }
+@property --surface-0 { syntax: "<color>"; inherits: true; initial-value: #0b0d10; }
+@property --surface-3 { syntax: "<color>"; inherits: true; initial-value: #17191f; }
+
+html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 80px; transition: --brand 0.5s, --brand-2 0.5s, --surface-0 0.5s, --surface-3 0.5s; }
+
+.lp-pop { animation: lp-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes lp-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+
+.lp-row { animation: lp-row 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes lp-row { from { opacity: 0; transform: translateY(-14px); background: color-mix(in oklab, var(--brand) 45%, transparent); } }
+
+.lp-float { animation: lp-float 7s ease-in-out infinite; }
+@keyframes lp-float { 50% { transform: translateY(-12px); } }
+
+.lp-signal { animation: lp-signal-x 0.7s ease-in-out both; }
+@keyframes lp-signal-x { from { left: 0; opacity: 1; } 80% { opacity: 1; } to { left: 100%; opacity: 0; } }
+
+.lp-bar { animation: lp-bar 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: bottom; }
+@keyframes lp-bar { from { transform: scaleY(0); } }
+
+.lp-typing i { animation: lp-typing 1.2s infinite; }
+.lp-typing i:nth-child(2) { animation-delay: 0.15s; }
+.lp-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes lp-typing { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+details.lp-faq::details-content { block-size: 0; overflow: clip; transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete; interpolate-size: allow-keywords; }
+details.lp-faq[open]::details-content { block-size: auto; }
+
+/* The three start steps light up as they are scrolled through; fully lit where unsupported. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-line { animation: lp-line linear both; animation-timeline: view(); animation-range: entry 60% cover 50%; transform-origin: left; }
+    .lp-step { animation: lp-step linear both; animation-timeline: view(); animation-range: entry 20% entry 100%; }
+  }
+}
+@keyframes lp-line { from { transform: scaleX(0); } }
+@keyframes lp-step { from { opacity: 0.25; transform: translateY(28px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.lp) { scroll-behavior: auto; transition: none; }
+  .lp *, .lp { animation: none !important; transition: none !important; }
+}
