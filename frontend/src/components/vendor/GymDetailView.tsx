@@ -8,6 +8,7 @@ import { rs, waLink } from "@/lib/format";
 import { vendorApi } from "@/lib/vendor-api";
 import type { Gym, Invoice } from "@/lib/vendor-types";
 import { Bars, Button, Empty, Field, GymMark, HealthBadge, Input, InvoiceBadge, Kpi, Label, Meter, Modal, Panel, PanelHead, PlanChip, Select, StatusBadge, SubBadge, Table, Textarea, UsageTag, ago, dateOf, fullDate, monthShort, rsShort } from "./kit";
+import { AppPasswordField } from "./AppPasswordField";
 import { BrandingFields, type BrandingForm } from "./BrandingFields";
 import { CancelModal, ChangePlanModal, PayInvoiceModal, RenewModal, SuspendModal } from "./modals";
 import { useVendor } from "./VendorProvider";
@@ -29,7 +30,8 @@ function AddGymUserModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
         <Field label="Role">
           <Select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
             <option value="owner">Owner</option>
-            <option value="desk">Staff</option>
+            <option value="desk">Manager</option>
+            <option value="trainer">Trainer</option>
           </Select>
         </Field>
         <div className="flex justify-end gap-2">
@@ -45,10 +47,12 @@ function EditGymModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
   const { run, pending } = useVendor();
   const [form, setForm] = useState({ name: gym.name, city: gym.city, ownerName: gym.ownerName, phone: gym.phone, email: gym.email ?? "", branches: String(gym.branches) });
   const [branding, setBranding] = useState<BrandingForm>({ slug: gym.brand.slug, logo: gym.brand.logo, primaryColor: gym.brand.primaryColor, secondaryColor: gym.brand.secondaryColor, surface: gym.brand.surface });
+  const [appPassword, setAppPassword] = useState("");
+  const [disconnect, setDisconnect] = useState(false);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await run(() => vendorApi.updateGym(gym.id, { ...form, ...branding, branches: Number(form.branches) }), "Gym details saved")) onClose();
+    if (await run(() => vendorApi.updateGym(gym.id, { ...form, ...branding, branches: Number(form.branches), appPassword: disconnect ? null : appPassword }), "Gym details saved")) onClose();
   };
   return (
     <Modal title="Edit gym details & branding" onClose={onClose} wide>
@@ -61,6 +65,13 @@ function EditGymModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
           <Field label="Email"><Input value={form.email} onChange={set("email")} type="email" required /></Field>
           <Field label="Branches"><Input value={form.branches} onChange={set("branches")} type="number" min={1} /></Field>
         </div>
+        {gym.mailFrom && (
+          <div className="rounded-xl bg-white/[0.04] p-4 text-sm">
+            <p>Member emails go directly from <b className="break-all">{gym.mailFrom}</b>.</p>
+            <label className="mt-2 flex items-center gap-2 text-white/70"><input type="checkbox" checked={disconnect} onChange={(e) => setDisconnect(e.target.checked)} /> Stop this and delete the saved app password</label>
+          </div>
+        )}
+        {!disconnect && <AppPasswordField value={appPassword} onValue={setAppPassword} email={form.email} label={gym.mailFrom ? "New app password (leave empty to keep the saved one)" : undefined} />}
         <BrandingFields value={branding} name={form.name} onChange={(patch) => setBranding((b) => ({ ...b, ...patch }))} />
         <div className="flex justify-end gap-2">
           <Button tone="quiet" onClick={onClose}>Cancel</Button>
@@ -279,6 +290,7 @@ export function GymDetailView() {
             <div className="mt-2 space-y-1.5 text-sm text-white/65">
               <p className="flex items-center gap-2"><Phone size={14} />{gym.phone}</p>
               {gym.email && <p className="flex items-center gap-2"><Mail size={14} />{gym.email}</p>}
+              {gym.mailFrom && <p className="flex items-center gap-2"><Send size={14} /><span className="min-w-0 break-all">Member emails go from {gym.mailFrom}</span></p>}
             </div>
             <a href={waLink(gym.phone, reminder)} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-emerald-300 hover:bg-emerald-500/25">
               <Send size={15} />{gym.overdue ? "Send payment reminder" : "Message on WhatsApp"}

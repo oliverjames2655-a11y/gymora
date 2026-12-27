@@ -1,3 +1,5 @@
+import type { ScreenId } from "./screens";
+
 export type PlanId = "monthly" | "quarterly" | "annual";
 export type MethodId = "cash" | "card" | "jazzcash" | "easypaisa" | "demo";
 export type MemberStatus = "active" | "expiring" | "expired";
@@ -38,6 +40,8 @@ export type Member = {
   routineAssignedOn: string | null;
   /** This week's ticked exercise ids, by date. */
   weekDone: Record<string, string[]>;
+  /** The gym user who trains them. */
+  trainerId: string | null;
 };
 
 export type MuscleId = "chest" | "shoulders" | "traps" | "back" | "lowerback" | "biceps" | "triceps" | "forearms" | "abs" | "obliques" | "glutes" | "quads" | "hamstrings" | "adductors" | "calves";
@@ -77,11 +81,14 @@ export type Product = {
   imageVersion: string | null;
 };
 
+/** "desk" is shown as Manager. */
+export type StaffRole = "owner" | "desk" | "trainer";
+
 export type StaffUser = {
   id: string;
   name: string;
   email: string;
-  role: "owner" | "desk";
+  role: StaffRole;
   roleLabel: string;
   status: "active" | "disabled";
   loginLinked: boolean;
@@ -96,10 +103,14 @@ export type GymDetails = {
   deskPhone: string;
   lowStockAt: number;
   storeOpen: boolean;
-  /** The owner's own contacts: only sent to owners. */
+  /** Both the entrance QR and the location are set, so members have to scan. */
+  entranceReady: boolean;
+  /** The owner's own contacts: only sent to people with the Settings screen. */
   ownerName?: string;
   phone?: string;
   email?: string | null;
+  location?: { lat: number; lng: number; setAt: string } | null;
+  entrance?: { locked: boolean; setAt: string } | null;
 };
 
 export type Order = {
@@ -143,10 +154,15 @@ export type License = {
 
 export type Viewer = {
   kind: "staff" | "member";
-  role: "owner" | "desk" | null;
+  role: StaffRole | null;
+  /** The gym screens this person may open; empty for members. */
+  screens: ScreenId[];
   staffId: string | null;
   memberId: string | null;
   demo: boolean;
+  /** A member who has not checked in today: the state holds none of their data yet. */
+  locked: boolean;
+  firstName?: string;
 };
 
 export type Session =
@@ -169,8 +185,10 @@ export type AppState = {
   monthLabel: string;
   gymQuiet: boolean;
   gym: GymDetails;
-  /** The gym's logins: only sent to owners. */
+  /** The gym's logins: only sent to people with the Users screen. */
   users?: StaffUser[];
+  /** The screens each role may open: only sent to people with the Permissions screen. */
+  permissions?: Record<Exclude<StaffRole, "owner">, ScreenId[]>;
   plans: { id: PlanId; label: string; price: number; days: number }[];
   methods: { id: Exclude<MethodId, "demo">; label: string }[];
   members: Member[];

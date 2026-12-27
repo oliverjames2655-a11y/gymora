@@ -13,10 +13,11 @@ export default function PrivacyPage() {
     <SitePage policy title="Privacy policy" intro={<>This policy explains what personal data <Detail of="legalName" /> holds through {PRODUCT}, why we hold it and who can see it.</>}>
       <Section title="What we hold">
         <ul>
-          <li><b>Gym owners and staff:</b> name, email, role, and for the gym its name, city, mobile number, logo and plan.</li>
+          <li><b>Gym owners and staff:</b> name, email, role, and for the gym its name, city, mobile number, location, logo and plan. If a gym chooses to give an app password for its own mailbox, we keep it encrypted and use it only to send that gym&apos;s emails.</li>
           <li><b>Gym members:</b> name, mobile number, email, gender, membership dates, check-in times, routine and workout progress, store orders, and the payments the gym records.</li>
           <li><b>Website visitors who sign up:</b> a scrambled code made from your internet address, used to limit repeated signups. We do not save the address itself with it.</li>
         </ul>
+        <p>When a member scans the entrance QR, the app asks for their phone&apos;s location to check that they are at the gym. We use it for that check and do not save it. The camera picture stays on the phone.</p>
         <p>We do not ask for or store card numbers.</p>
       </Section>
       <Section title="Where it comes from">

@@ -1,4 +1,5 @@
 import type { Brand } from "./theme";
+import type { StaffRole } from "./types";
 export type Perm = "gyms" | "subs" | "license" | "billing" | "plans" | "users" | "notes";
 export type RoleId = "owner" | "admin" | "account_manager" | "support" | "viewer";
 export type Cycle = "trial" | "monthly" | "annual";
@@ -23,6 +24,8 @@ export type Gym = {
   ownerName: string;
   phone: string;
   email: string | null;
+  /** The gym's own mailbox that sends its member emails; null = ours. */
+  mailFrom: string | null;
   branches: number;
   live: boolean;
   brand: Brand;
@@ -130,7 +133,7 @@ export type GymUser = {
   id: string;
   name: string;
   email: string;
-  role: "owner" | "desk";
+  role: StaffRole;
   roleLabel: string;
   status: "active" | "disabled";
   gymId: string | null;

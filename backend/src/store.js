@@ -107,6 +107,10 @@ function createMemoryStore() {
           for (const id of memberIds) Object.assign(find("members", id, "Member"), patch);
           save();
         },
+        async assignTrainer(memberIds, trainerId) {
+          for (const id of memberIds) find("members", id, "Member").trainerId = trainerId;
+          save();
+        },
         workoutDates: async (memberId) => db.workouts.filter((item) => mine(item) && item.memberId === memberId && item.done.length).map((item) => item.date),
         async saveWorkout(row) {
           const existing = db.workouts.find((item) => item.memberId === row.memberId && item.date === row.date);
@@ -135,6 +139,7 @@ function mapMember(row) {
     endsOn: row.ends_on,
     routineId: row.routine_id ?? null,
     routineAssignedOn: row.routine_assigned_on ?? null,
+    trainerId: row.trainer_id ?? null,
   };
 }
 
@@ -248,6 +253,9 @@ function throwDb(error) {
   }
   if (/product_images|image_version|stock_status|'active' column|products_category_check/.test(error.message || "")) {
     throw new HttpError(503, `The new store options are not set up yet. Run supabase/store-settings-migration.sql in the Supabase SQL editor. (${error.code})`);
+  }
+  if (/trainer_id/.test(error.message || "")) {
+    throw new HttpError(503, `Trainers are not set up yet. Run supabase/roles-migration.sql in the Supabase SQL editor. (${error.code})`);
   }
   if (/gym_id/.test(error.message || "")) {
     throw new HttpError(500, `Gym data columns are missing. Run supabase/gym-data-migration.sql in the Supabase SQL editor, then restart the API. (${error.code ?? "no code"}: ${error.message})`);
@@ -466,6 +474,12 @@ async function createSupabaseStore() {
             if (error) throwDb(error);
           }
         },
+        async assignTrainer(memberIds, trainerId) {
+          for (let i = 0; i < memberIds.length; i += 100) {
+            const { error } = await mine(supabase.from("members").update({ trainer_id: trainerId }).in("id", memberIds.slice(i, i + 100)));
+            if (error) throwDb(error);
+          }
+        },
         /** The days a member ticked something, newest first. The API returns 1,000 rows at most, plenty for a streak. */
         async workoutDates(memberId) {
           const { data, error } = await mine(supabase.from("workouts").select("date,done").eq("member_id", memberId)).order("date", { ascending: false }).limit(1000);
@@ -478,7 +492,7 @@ async function createSupabaseStore() {
           if (error) throwDb(error);
         },
         async gymOwner() {
-          const { data: rows, error } = await supabase.from("gym_staff").select("name,email,role,gym_id").eq("status", "active");
+          const { data: rows, error } = await supabase.from("gym_staff").select("name,email,role,gym_id").eq("status", "active").order("created_at");
           if (error) throwDb(error);
           const data = rows.filter((row) => (row.gym_id ? row.gym_id === gym.id : gym.live));
           const owner = data.find((row) => row.role === "owner") ?? data[0];

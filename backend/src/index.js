@@ -2,16 +2,17 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { createStore } from "./store.js";
-import { ownerOnly, scoped, selfOrStaff, staffOnly } from "./access.js";
+import { canChangeRoutine, canReach, notTrainer, ownerOnly, portalOpen, scoped, screenOnly, visibleRows } from "./access.js";
 import { buildState } from "./state.js";
-import { currentGate } from "./gate.js";
+import { portalLocked, updateEntrance } from "./entrance.js";
 import { HttpError } from "./errors.js";
 import { createAuth } from "./auth.js";
 import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, editMember, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
 import { assignRoutine, createRoutine, deleteRoutine, logExercise, updateRoutine, workoutStreak } from "./routines.js";
 import { createProduct, updateProduct } from "./products.js";
-import { updateSettings } from "./gym-settings.js";
-import { addStaff, updateStaff } from "./gym-users.js";
+import { settingsOf, updateSettings } from "./gym-settings.js";
+import { addStaff, setTrainerMembers, updateStaff } from "./gym-users.js";
+import { permissionsOf, screensFor, setPermission } from "./permissions.js";
 import { createVendorStore } from "./vendor/store.js";
 import { GYM_ROLES } from "./vendor/actions.js";
 import { licenseFor } from "./vendor/state.js";
@@ -84,23 +85,33 @@ async function gymOf(req) {
 }
 
 async function gymAccess(req, gym, gymStore) {
-  if (!auth.enabled) return { kind: "staff", role: "owner", demo: true };
+  if (!auth.enabled) return { kind: "staff", role: "owner", screens: screensFor(gym, "owner"), demo: true };
   if (!req.user) throw new HttpError(401, "Sign in first.");
   const staff = await auth.staffOf(req.user.id);
   // Staff rows without a gym id belong to the live gym. Users of other gyms never see this gym's data.
-  if (staff && (staff.gymId ? staff.gymId === gym.id : gym.live)) return { kind: "staff", role: staff.role, staffId: staff.id };
-  const member = (await gymStore.snapshot()).members.find((item) => item.authUserId === req.user.id);
-  if (member) return { kind: "member", memberId: member.id };
+  if (staff && (staff.gymId ? staff.gymId === gym.id : gym.live)) {
+    const access = { kind: "staff", role: staff.role, staffId: staff.id, screens: screensFor(gym, staff.role) };
+    if (staff.role === "trainer") access.memberIds = new Set((await gymStore.snapshot()).members.filter((member) => member.trainerId === staff.id).map((member) => member.id));
+    return access;
+  }
+  const db = await gymStore.snapshot();
+  const member = db.members.find((item) => item.authUserId === req.user.id);
+  if (member) return { kind: "member", memberId: member.id, locked: portalLocked(gym, db.checkins, member.id) };
   throw new HttpError(403, "This account is not linked to this gym.");
 }
 
 async function respond(res, { gym, gymStore }, access, extra) {
-  const isOwner = access.role === "owner";
-  const [db, vdb, users] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot(), isOwner ? auth.listGymStaff(gym) : []]);
+  const [db, vdb] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot()]);
   const fresh = vdb.gyms.find((item) => item.id === gym.id) ?? gym;
+  const viewer = access.kind === "staff" ? { ...access, screens: screensFor(fresh, access.role) }
+    // Checked again on fresh data, so the reply to a good scan already opens the portal.
+    : { ...access, locked: portalLocked(fresh, db.checkins, access.memberId) };
+  const sees = (screen) => Boolean(viewer.screens?.includes(screen));
+  const users = sees("users") ? await auth.listGymStaff(gym) : [];
   res.json({
-    ...scoped(buildState(db, gymStore.mode, fresh, isOwner), access),
-    ...(isOwner && { users: users.map(({ gymId, ...user }) => ({ ...user, roleLabel: GYM_ROLES[user.role] ?? user.role })) }),
+    ...scoped(buildState(visibleRows(db, viewer), gymStore.mode, fresh, sees("settings"), sees("entrance")), viewer),
+    ...(sees("permissions") && { permissions: permissionsOf(fresh) }),
+    ...(sees("users") && { users: users.map(({ gymId, ...user }) => ({ ...user, roleLabel: GYM_ROLES[user.role] ?? user.role })) }),
     license: licenseFor(vdb, gym.id),
     ...(extra && typeof extra === "object" ? extra : {}),
   });
@@ -154,30 +165,34 @@ app.get("/api/state", gymRoute(async () => {}));
 app.get("/api/gate", async (req, res, next) => {
   try {
     const { gym, gymStore } = await gymOf(req);
-    staffOnly(await gymAccess(req, gym, gymStore));
-    res.json(currentGate());
+    screenOnly(await gymAccess(req, gym, gymStore), "dashboard");
+    res.json({ code: settingsOf(gym).entrance?.code ?? null });
   } catch (error) {
     next(error);
   }
 });
 
 app.post("/api/members", gymRoute(async (req, access, { gym, gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "members");
+  notTrainer(access);
   return addMember(gymStore, req.body ?? {}, auth, { vendorStore, gymId: gym.id });
 }));
 
 app.post("/api/members/:id", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "members");
+  canReach(access, req.params.id);
   await editMember(gymStore, req.params.id, req.body ?? {});
 }));
 
 app.post("/api/members/:id/login", gymRoute(async (req, access, { gym, gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "members");
+  notTrainer(access);
   return grantMemberLogin(gymStore, req.params.id, req.body ?? {}, auth, { vendorStore, gymId: gym.id });
 }));
 
 app.post("/api/members/:id/renew", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "members", "dashboard");
+  notTrainer(access);
   await renewMember(gymStore, req.params.id, req.body ?? {});
 }));
 
@@ -188,33 +203,41 @@ if (!auth.enabled) {
 }
 
 app.post("/api/members/:id/checkin", gymRoute(async (req, access, { gymStore }) => {
-  selfOrStaff(access, req.params.id);
+  canReach(access, req.params.id);
+  if (access.kind === "staff") screenOnly(access, "members", "dashboard");
   const body = access.kind === "member" ? { ...req.body, source: "qr" } : req.body ?? {};
   await checkIn(gymStore, req.params.id, body);
 }));
 
 app.post("/api/orders", gymRoute(async (req, access, { gymStore }) => {
-  selfOrStaff(access, req.body?.memberId);
+  portalOpen(access);
+  canReach(access, req.body?.memberId);
+  if (access.kind === "staff") screenOnly(access, "store");
   await createOrder(gymStore, req.body ?? {}, { byMember: access.kind === "member" });
 }));
 
+async function orderDesk(access, gymStore, orderId) {
+  screenOnly(access, "store");
+  if (access.role === "trainer") canReach(access, (await gymStore.snapshot()).orders.find((order) => order.id === orderId)?.memberId);
+}
+
 app.post("/api/orders/:id/done", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  await orderDesk(access, gymStore, req.params.id);
   await finishOrder(gymStore, req.params.id);
 }));
 
 app.post("/api/orders/:id/cancel", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  await orderDesk(access, gymStore, req.params.id);
   await cancelOrder(gymStore, req.params.id);
 }));
 
 app.post("/api/products", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "store");
   await createProduct(gymStore, req.body ?? {});
 }));
 
 app.post("/api/products/:id", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "store");
   await updateProduct(gymStore, req.params.id, req.body ?? {});
 }));
 
@@ -230,50 +253,76 @@ app.get("/api/products/:id/image", async (req, res, next) => {
 });
 
 app.post("/api/users", gymRoute(async (req, access, { gym }) => {
-  ownerOnly(access);
-  return addStaff(auth, gym, req.body ?? {});
+  screenOnly(access, "users");
+  return addStaff(auth, gym, access, req.body ?? {});
 }));
 
 app.post("/api/users/:id", gymRoute(async (req, access, { gym }) => {
+  screenOnly(access, "users");
+  await updateStaff(auth, gym, access, req.params.id, req.body ?? {});
+}));
+
+app.post("/api/users/:id/members", gymRoute(async (req, access, { gym, gymStore }) => {
   ownerOnly(access);
-  await updateStaff(auth, gym, access.staffId, req.params.id, req.body ?? {});
+  await setTrainerMembers(auth, gym, gymStore, req.params.id, req.body ?? {});
+}));
+
+/** Who changed something, for the vendor's activity log. */
+async function actorName(access, gym) {
+  const me = (await auth.listGymStaff(gym)).find((user) => user.id === access.staffId);
+  return `${me?.name ?? gym.ownerName} (gym ${GYM_ROLES[access.role].toLowerCase()})`;
+}
+
+app.post("/api/permissions", gymRoute(async (req, access, { gym }) => {
+  screenOnly(access, "permissions");
+  await setPermission(vendorStore, gym.id, access, await actorName(access, gym), req.body ?? {});
 }));
 
 app.post("/api/settings", gymRoute(async (req, access, { gym }) => {
-  ownerOnly(access);
-  const me = (await auth.listGymStaff(gym)).find((user) => user.id === access.staffId);
-  await updateSettings(vendorStore, gym.id, me?.name ?? gym.ownerName, req.body ?? {});
+  screenOnly(access, "settings");
+  await updateSettings(vendorStore, gym.id, await actorName(access, gym), req.body ?? {});
+}));
+
+app.post("/api/entrance", gymRoute(async (req, access, { gym }) => {
+  screenOnly(access, "entrance");
+  await updateEntrance(vendorStore, gym.id, req.body ?? {});
 }));
 
 app.post("/api/products/:id/stock", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "store");
   await adjustStock(gymStore, req.params.id, req.body?.delta);
 }));
 
 app.post("/api/routines", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "routines");
   await createRoutine(gymStore, req.body ?? {});
 }));
 
 app.post("/api/routines/assign", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "routines", "members");
+  for (const id of [].concat(req.body?.memberIds ?? [])) canReach(access, id);
   await assignRoutine(gymStore, req.body ?? {});
 }));
 
 app.post("/api/routines/:id", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "routines");
+  canChangeRoutine(access, await gymStore.snapshot(), req.params.id);
   await updateRoutine(gymStore, req.params.id, req.body ?? {});
 }));
 
 app.post("/api/routines/:id/delete", gymRoute(async (req, access, { gymStore }) => {
-  staffOnly(access);
+  screenOnly(access, "routines");
+  canChangeRoutine(access, await gymStore.snapshot(), req.params.id);
   await deleteRoutine(gymStore, req.params.id);
 }));
 
 app.get("/api/members/:id/streak", async (req, res, next) => {
   try {
     const { gym, gymStore } = await gymOf(req);
-    selfOrStaff(await gymAccess(req, gym, gymStore), req.params.id);
+    const access = await gymAccess(req, gym, gymStore);
+    portalOpen(access);
+    canReach(access, req.params.id);
+    if (access.kind === "staff") screenOnly(access, "members", "routines");
     res.json({ streak: await workoutStreak(gymStore, req.params.id) });
   } catch (error) {
     next(error);
@@ -281,7 +330,9 @@ app.get("/api/members/:id/streak", async (req, res, next) => {
 });
 
 app.post("/api/members/:id/workout", gymRoute(async (req, access, { gymStore }) => {
-  selfOrStaff(access, req.params.id);
+  portalOpen(access);
+  canReach(access, req.params.id);
+  if (access.kind === "staff") screenOnly(access, "members", "routines");
   await logExercise(gymStore, req.params.id, req.body ?? {});
 }));
 

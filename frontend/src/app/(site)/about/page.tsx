@@ -16,7 +16,7 @@ export default function AboutPage() {
       <Section title="What a gym gets">
         <ul>
           <li>Member records, membership plans and renewal dates.</li>
-          <li>QR check-in at the door, with a code that changes every 30 seconds.</li>
+          <li>QR check-in at the door, which counts only at the gym&apos;s location.</li>
           <li>A list of members who have stopped coming, with a WhatsApp message ready to send.</li>
           <li>Exercise routines, and a small store for training sessions, diet plans and supplements.</li>
           <li>A record of the payments the gym takes at its own desk.</li>

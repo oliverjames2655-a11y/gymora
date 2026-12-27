@@ -30,9 +30,9 @@ export function StoreView() {
     amount: done.filter((order) => order.category === category).reduce((sum, order) => sum + order.amount, 0),
   }));
 
-  const buyers = data.members
-    .map((member) => ({ member, count: data.orders.filter((order) => order.memberId === member.id).length }))
-    .filter((row) => row.count > 0);
+  const buyers = [...new Map(data.orders.map((order) => [order.memberId, order.memberName]))]
+    .map(([id, name]) => ({ id, name, count: data.orders.filter((order) => order.memberId === id).length }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const history = buyer ? data.orders.filter((order) => order.memberId === buyer) : data.orders.filter((order) => order.status !== "requested");
 
   return (
@@ -79,7 +79,7 @@ export function StoreView() {
             Member
             <select value={buyer} onChange={(event) => setBuyer(event.target.value)} className={inputClass}>
               <option value="">All members</option>
-              {buyers.map(({ member, count }) => <option key={member.id} value={member.id}>{member.name} · {count} order{count === 1 ? "" : "s"}</option>)}
+              {buyers.map(({ id, name, count }) => <option key={id} value={id}>{name} · {count} order{count === 1 ? "" : "s"}</option>)}
             </select>
           </label>
           {buyer && <PurchaseSummary orders={history} />}

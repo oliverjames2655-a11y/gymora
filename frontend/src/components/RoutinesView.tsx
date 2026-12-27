@@ -220,7 +220,7 @@ export function MemberRoutine({ member }: { member: Member }) {
 }
 
 function RoutinePicker({ member, onClose }: { member: Member; onClose: () => void }) {
-  const { data, pending, run, setTab } = useGym();
+  const { data, pending, run, setTab, can } = useGym();
   if (!data) return null;
   const pick = async (routineId: string | null, message: string) => {
     if (await run(() => api.assignRoutine(routineId, [member.id]), message)) onClose();
@@ -230,7 +230,7 @@ function RoutinePicker({ member, onClose }: { member: Member; onClose: () => voi
       {data.routines.length === 0 && (
         <div className="py-4 text-center">
           <p className="text-sm text-white/50">You have not made any routine yet.</p>
-          <button type="button" onClick={() => setTab("routines")} className="mt-3 rounded-2xl bg-brand px-5 py-3 font-black text-on-brand">Make a routine</button>
+          {can("routines") && <button type="button" onClick={() => setTab("routines")} className="mt-3 rounded-2xl bg-brand px-5 py-3 font-black text-on-brand">Make a routine</button>}
         </div>
       )}
       <div className="space-y-4">

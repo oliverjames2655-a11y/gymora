@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { METHODS } from "./catalog.js";
 import { addDays, diffDays, karachiDateKey } from "./dates.js";
 import { HttpError } from "./errors.js";
-import { validGate } from "./gate.js";
+import { verifyScan } from "./entrance.js";
 import { notifyMemberLogin } from "./mail.js";
 import { plansFor, settingsOf } from "./gym-settings.js";
 import { unitsLeft } from "./products.js";
@@ -151,9 +151,7 @@ export async function demoPay(store, memberId) {
 
 export async function checkIn(store, memberId, input) {
   const source = input.source === "desk" ? "desk" : "qr";
-  if (source === "qr" && !validGate(input.code)) {
-    throw new HttpError(400, "This gate code has expired. Scan the screen again.");
-  }
+  if (source === "qr") verifyScan(store.gym, input);
   const db = await store.snapshot();
   const member = requireMember(db, memberId);
   const today = karachiDateKey();

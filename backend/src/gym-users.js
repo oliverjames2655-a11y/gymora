@@ -14,17 +14,23 @@ function cleanName(value) {
 }
 
 function cleanRole(role) {
-  if (!Object.hasOwn(GYM_ROLES, role)) throw new HttpError(400, "Pick a role: owner or staff.");
+  if (!Object.hasOwn(GYM_ROLES, role)) throw new HttpError(400, "Pick a role: owner, manager or trainer.");
   return role;
 }
 
-/** The owner adds an owner or staff login to their own gym. */
-export async function addStaff(auth, gym, input) {
+/** Someone else the owner let into Users only handles trainers, so nobody can raise their own access. */
+function mayManage(access, role) {
+  if (access.role !== "owner" && role !== "trainer") throw new HttpError(403, "Only the gym owner can manage owners and managers.");
+}
+
+/** Adds an owner, manager or trainer login to the gym. */
+export async function addStaff(auth, gym, access, input) {
   if (!auth.enabled) throw new HttpError(400, "Demo mode has no sign-in, so users cannot be added.");
   const name = cleanName(input.name);
   const email = clean(input.email).toLowerCase();
   if (!EMAIL.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email.");
   const role = cleanRole(input.role);
+  mayManage(access, role);
   const password = String(input.password ?? "");
   if (password.length < 8 || password.length > 72) throw new HttpError(400, "Set a password of 8 to 72 characters.");
   const users = await auth.listGymStaff(gym);
@@ -49,16 +55,32 @@ export async function addStaff(auth, gym, input) {
 }
 
 /** Owners cannot demote or disable themselves, so a gym always keeps an active owner. */
-export async function updateStaff(auth, gym, actorId, userId, input) {
+export async function updateStaff(auth, gym, access, userId, input) {
   const user = (await auth.listGymStaff(gym)).find((item) => item.id === userId);
   if (!user) throw new HttpError(404, "User not found");
+  mayManage(access, user.role);
   const patch = {};
   if (input.name !== undefined) patch.name = cleanName(input.name);
   if (input.role !== undefined && input.role !== user.role) patch.role = cleanRole(input.role);
+  if (patch.role) mayManage(access, patch.role);
   if (input.status !== undefined && input.status !== user.status) {
     if (input.status !== "active" && input.status !== "disabled") throw new HttpError(400, "Status must be active or disabled.");
     patch.status = input.status;
   }
-  if (user.id === actorId && (patch.role || patch.status)) throw new HttpError(400, "You cannot change your own role or access.");
+  if (user.id === access.staffId && (patch.role || patch.status)) throw new HttpError(400, "You cannot change your own role or access.");
   if (Object.keys(patch).length) await auth.updateGymStaff(user.id, patch);
+}
+
+/** The full list of members one trainer trains. A member has one trainer, so picking them here takes them off another. */
+export async function setTrainerMembers(auth, gym, store, userId, input) {
+  const trainer = (await auth.listGymStaff(gym)).find((user) => user.id === userId);
+  if (trainer?.role !== "trainer") throw new HttpError(404, "Trainer not found");
+  if (!Array.isArray(input.memberIds)) throw new HttpError(400, "Pick the members.");
+  const picked = new Set(input.memberIds);
+  const { members } = await store.snapshot();
+  if (![...picked].every((id) => members.some((member) => member.id === id))) throw new HttpError(404, "Member not found");
+  const added = members.filter((member) => picked.has(member.id) && member.trainerId !== userId);
+  const removed = members.filter((member) => !picked.has(member.id) && member.trainerId === userId);
+  if (added.length) await store.assignTrainer(added.map((member) => member.id), userId);
+  if (removed.length) await store.assignTrainer(removed.map((member) => member.id), null);
 }

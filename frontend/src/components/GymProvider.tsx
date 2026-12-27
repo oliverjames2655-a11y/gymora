@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { ApiError, loginPath, watchSignOut } from "@/lib/supabase";
 import { Logo } from "./ui";
 import { SignOutButton } from "./SignOutButton";
+import type { ScreenId } from "@/lib/screens";
 import type { AppState, MemberFilter, Role } from "@/lib/types";
 
 type Toast = { text: string; tone: "ok" | "bad" };
@@ -15,6 +16,9 @@ type GymValue = {
   pending: boolean;
   isMember: boolean;
   isOwner: boolean;
+  isTrainer: boolean;
+  /** Whether this person's role has the screen switched on. */
+  can: (screen: ScreenId) => boolean;
   role: Role;
   memberId: string | null;
   setMemberId: (id: string) => void;
@@ -27,7 +31,7 @@ type GymValue = {
 };
 
 const GymContext = createContext<GymValue | null>(null);
-const STAFF_TABS = new Set(["dashboard", "members", "routines", "payments", "users", "settings"]);
+const STAFF_TABS = new Set(["dashboard", "members", "routines", "payments", "entrance", "users", "settings", "permissions"]);
 const MEMBER_KEY = "gympulse-member";
 
 export function GymProvider({ children }: { children: React.ReactNode }) {
@@ -71,6 +75,15 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
+  // Phones bring back yesterday's page: load again, so a new day asks for a new scan and the desk sees who came.
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [refresh]);
+
   const selectedMemberId = data?.members.some((member) => member.id === memberId) ? memberId
     : data?.members.find((member) => member.status !== "expired")?.id ?? data?.members[0]?.id ?? null;
 
@@ -86,8 +99,8 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
       setData(next);
       setError(null);
       if (success) {
-        if (next.mail?.sent) flash(`${success}. Login emailed.`);
-        else if (next.mail && !next.mail.sent) flash(`${success}. ${next.mail.error}`, "bad");
+        if (next.mail?.sent && !next.mail.error) flash(`${success}. Login emailed.`);
+        else if (next.mail) flash(`${success}. ${next.mail.error}`, "bad");
         else flash(success);
       }
       return true;
@@ -105,16 +118,20 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<GymValue>(() => {
     const isMember = data?.viewer?.kind === "member";
+    const screens: string[] = data?.viewer.screens ?? [];
+    const staffTab = screens.includes(tab) ? tab : screens[0] ?? "";
     return {
       data,
       error,
       pending,
       isMember,
       isOwner: data?.viewer.role === "owner",
+      isTrainer: data?.viewer.role === "trainer",
+      can: (screen) => screens.includes(screen),
       role: isMember ? "member" : "owner",
       memberId: isMember ? data!.viewer.memberId : selectedMemberId,
       setMemberId: setMemberIdState,
-      tab: isMember && STAFF_TABS.has(tab) ? "home" : tab,
+      tab: !isMember ? staffTab : STAFF_TABS.has(tab) ? "home" : tab,
       setTab,
       filter,
       setFilter,

@@ -5,6 +5,7 @@ import { addDays, rs } from "@/lib/format";
 import { INVOICE_METHODS, vendorApi } from "@/lib/vendor-api";
 import type { Gym, Invoice } from "@/lib/vendor-types";
 import { Button, Choice, Field, Input, Modal, Select, Textarea, fullDate } from "./kit";
+import { AppPasswordField } from "./AppPasswordField";
 import { BrandingFields, emptyBranding, type BrandingForm } from "./BrandingFields";
 import { useVendor } from "./VendorProvider";
 
@@ -21,7 +22,7 @@ function MethodPicker({ value, onChange, allowLater }: { value: string; onChange
 
 export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDone?: (id: string) => void }) {
   const { data, run, pending } = useVendor();
-  const [form, setForm] = useState({ name: "", city: "", ownerName: "", phone: "", email: "", branches: "1", plan: "growth", cycle: "trial", method: "", accountManagerId: data?.me.id ?? "" });
+  const [form, setForm] = useState({ name: "", city: "", ownerName: "", phone: "", email: "", appPassword: "", branches: "1", plan: "growth", cycle: "trial", method: "", accountManagerId: data?.me.id ?? "" });
   const [branding, setBranding] = useState<BrandingForm>(emptyBranding);
   const [slugTouched, setSlugTouched] = useState(false);
   if (!data) return null;
@@ -55,6 +56,7 @@ export function OnboardGymModal({ onClose, onDone }: { onClose: () => void; onDo
           <Field label="Owner email" hint="Required. A super admin login is created and its password is emailed here."><Input value={form.email} onChange={(e) => set("email")(e.target.value)} placeholder="owner@gym.pk" type="email" required /></Field>
           <Field label="Branches"><Input value={form.branches} onChange={(e) => set("branches")(e.target.value)} type="number" min={1} max={50} /></Field>
         </div>
+        <AppPasswordField value={form.appPassword} onValue={set("appPassword")} email={form.email} />
         <Field label="Plan">
           <Choice value={form.plan} onChange={set("plan")} options={data.plans.filter((p) => p.active).map((p) => ({ id: p.id, label: p.name, sub: `${rs(p.monthlyPrice)}/mo` }))} />
         </Field>

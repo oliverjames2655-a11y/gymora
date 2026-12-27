@@ -273,3 +273,9 @@ create table if not exists product_images (
 );
 alter table product_images enable row level security;
 grant select, insert, update, delete on product_images to service_role;
+
+-- Trainer role and each member's trainer (same as supabase/roles-migration.sql). "desk" is shown as Manager.
+alter table gym_staff drop constraint if exists gym_staff_role_check;
+alter table gym_staff add constraint gym_staff_role_check check (role in ('owner', 'desk', 'trainer'));
+alter table members add column if not exists trainer_id uuid references gym_staff(id) on delete set null;
+create index if not exists members_trainer_idx on members (trainer_id);

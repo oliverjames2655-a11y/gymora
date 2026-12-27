@@ -46,12 +46,18 @@ Use the **service role** key only on the server. The browser never receives it. 
    npm run create-login -- --as vendor-owner --email you@example.com
    ```
 
-   Use `gym-owner` or `gym-desk` for gym staff. Use `member` after adding the member with that email in the gym app. One Auth user can use both portals if linked to both. The command keeps their password unchanged. Re-run it for existing logins provisioned before account links were added; a matching email alone no longer grants access.
+   Use `gym-owner` or `gym-desk` (a manager) for gym staff; the owner adds trainers in **Users**. Use `member` after adding the member with that email in the gym app. One Auth user can use both portals if linked to both. The command keeps their password unchanged. Re-run it for existing logins provisioned before account links were added; a matching email alone no longer grants access.
 4. Open `/login` to sign in. Vendor owners/admins can provision more team logins from **Vendor → Team**. The production API requires Supabase Auth and a random `GATE_SECRET` of at least 32 characters.
 
 For **Forgot password**, enable the Email provider and add your exact reset URL under Supabase **Authentication → URL Configuration → Redirect URLs**, e.g. `http://localhost:3000/reset-password` (and the equivalent deployed HTTPS URL). Open the emailed reset link in the browser that requested it.
 
-Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000. The gate QR changes every 30 seconds. The member check-in page is `/check-in?code=...`.
+Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000. 
+
+## Attendance: entrance QR and location
+
+The owner does two things once: **Settings → Gym location** (stand in the gym with a phone and press the button), and **Entrance QR** (scan the printed code stuck at the entrance; the screen can also make one to print). The scanned code is locked and works every day. To change it, unlock, then scan the new one; the old one expires at that moment.
+
+After both are set, a member who signs in sees only the scan screen, and the API sends none of their data. A scan needs the active code and a location within 150 m of the gym (plus up to 100 m of the phone's own stated error, `backend/src/entrance.js`). It marks attendance and opens the portal until midnight, Pakistan time; a desk check-in opens it too. The member's location is checked, not stored. Both values live in `gyms.settings`, so `supabase/store-settings-migration.sql` must have been run. The camera and location need HTTPS, except on localhost.
 
 ## Landing page and signup
 
@@ -73,14 +79,24 @@ Each gym has its own data: members, payments, check-ins, store items and request
 
 ## Gym users, settings and store
 
-A gym has two roles. An **owner** can do everything and also sees **Users** and **Settings** (on a phone, behind the gear button). **Staff** run members, routines, the store and payments; the API refuses them users and settings.
+A gym has three roles. An **owner** has every screen. A **manager** (`desk` in the database, called Staff before) sees every member. A **trainer** only sees the members the owner assigned to them in **Users → Assign members**, and cannot add members, renew plans or create app logins.
 
-- **Users:** the owner adds owners or staff with an email and password, changes roles, and turns access off. An email that already has a login is refused, and owners cannot change their own role or access.
+- **Permissions:** which screens managers and trainers get, one switch per screen and role, kept in `gyms.settings.permissions`. Only the owner has this screen until they switch it on for a role. Managers start with Dashboard, Members, Routines, Store and Payments; trainers with Members and Routines. A switched-off screen leaves the menu, and the API neither sends its data nor accepts its changes. A new screen goes into both `backend/src/permissions.js` and `frontend/src/lib/screens.ts`, and its routes use `screenOnly`.
+
+- **Users:** the owner adds owners, managers or trainers with an email and password, changes roles, and turns access off. An email that already has a login is refused, and owners cannot change their own role or access.
 - **Settings:** gym name, logo, theme and contacts, the timings/address/WhatsApp members see, membership fees, whether members can order, and the low stock limit. The web address does not change with the name.
-- **Store:** owners and staff add products with a photo (shrunk in the browser, kept in `product_images`). **Out of stock** stops members buying; **Low stock** labels the item, and it also turns on by itself at the limit. Members can never order more than the units left. Hiding a product keeps past purchases.
+- **Store:** owners and managers add products with a photo (shrunk in the browser, kept in `product_images`). **Out of stock** stops members buying; **Low stock** labels the item, and it also turns on by itself at the limit. Members can never order more than the units left. Hiding a product keeps past purchases.
 - **Purchase history:** per member in **Store → History** and on the member's page. The API sends a member only their own.
 
-For an existing Supabase project, run `supabase/store-settings-migration.sql` once. Until then the store and members keep working, but adding or editing products and saving new settings is refused with a message naming the file.
+For an existing Supabase project, run `supabase/roles-migration.sql` once: it allows the trainer role and adds each member's trainer. Until then everything else works, and adding a trainer is refused with a message naming the file.
+
+Also run `supabase/store-settings-migration.sql` once. Until then the store and members keep working, but adding or editing products and saving new settings is refused with a message naming the file.
+
+## Emails to members
+
+When someone adds a member or gives them a login, the welcome mail goes from GymManagement's mailbox (`GYMORA_SMTP_USER`). Gmail does not let a mailbox send with another address in From, so the sender name shows the gym and its owner's sign-in email, like `Iron House (owner@gmail.com)`, and replies go to that owner.
+
+A gym can send from its own Gmail or Google Workspace address instead: enter its **app password** in the signup form or in **Vendor → Gyms** (onboard or edit). The API signs in to Gmail to check it before saving, and keeps it encrypted in `gyms.settings` with a key made from `GATE_SECRET`. It never goes back to a browser. If Gmail later refuses it, the mail goes from GymManagement's mailbox and the person adding the member is told. Logins for gym users always come from GymManagement.
 
 ## Exercise routines
 

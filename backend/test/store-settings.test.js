@@ -82,7 +82,7 @@ test("a member's state holds only their own purchases and items on sale", async 
   assert.deepEqual(mine.orders.map((order) => order.memberId), ["m1"]);
   assert.deepEqual(mine.products.map((product) => product.id), ["bar"]);
   assert.equal(mine.gym.phone, undefined);
-  assert.equal(scoped(state, { kind: "staff", role: "desk" }).orders.length, 2);
+  assert.equal(scoped(state, { kind: "staff", role: "desk", screens: ["store"] }).orders.length, 2);
 });
 
 test("only an owner passes ownerOnly", () => {
@@ -101,18 +101,19 @@ test("an owner adds staff, and cannot lock themselves out", async () => {
     addGymStaff: async (row) => void users.push({ id: "u2", status: "active", ...row }),
     updateGymStaff: async (id, patch) => void Object.assign(users.find((user) => user.id === id), patch),
   };
+  const owner = { role: "owner", staffId: "u1" };
   const input = { name: "Bilal", email: "Bilal@gym.pk", role: "desk", password: "secret-123" };
-  await assert.rejects(addStaff(auth, gym, { ...input, password: "short" }), status(400));
-  await assert.rejects(addStaff(auth, gym, { ...input, role: "admin" }), status(400));
-  await assert.rejects(addStaff(auth, gym, { ...input, name: "Visit evil.com" }), status(400));
-  assert.equal((await addStaff(auth, gym, input)).mail.sent, false);
+  await assert.rejects(addStaff(auth, gym, owner, { ...input, password: "short" }), status(400));
+  await assert.rejects(addStaff(auth, gym, owner, { ...input, role: "admin" }), status(400));
+  await assert.rejects(addStaff(auth, gym, owner, { ...input, name: "Visit evil.com" }), status(400));
+  assert.equal((await addStaff(auth, gym, owner, input)).mail.sent, false);
   assert.deepEqual([users[1].email, users[1].role, users[1].gymId], ["bilal@gym.pk", "desk", "g1"]);
-  await assert.rejects(addStaff(auth, gym, input), /already a user/);
-  await updateStaff(auth, gym, "u1", "u2", { status: "disabled" });
+  await assert.rejects(addStaff(auth, gym, owner, input), /already a user/);
+  await updateStaff(auth, gym, owner, "u2", { status: "disabled" });
   assert.equal(users[1].status, "disabled");
-  await assert.rejects(updateStaff(auth, gym, "u1", "u1", { role: "desk" }), /your own/);
-  await assert.rejects(updateStaff(auth, gym, "u1", "u1", { status: "disabled" }), /your own/);
-  await assert.rejects(updateStaff(auth, gym, "u1", "other-gym-user", { name: "Xavier" }), status(404));
+  await assert.rejects(updateStaff(auth, gym, owner, "u1", { role: "desk" }), /your own/);
+  await assert.rejects(updateStaff(auth, gym, owner, "u1", { status: "disabled" }), /your own/);
+  await assert.rejects(updateStaff(auth, gym, owner, "other-gym-user", { name: "Xavier" }), status(404));
 });
 
 test("a failed gym user row removes its new login", async () => {
@@ -124,7 +125,7 @@ test("a failed gym user row removes its new login", async () => {
     addGymStaff: async () => { throw new Error("down"); },
     deleteLogin: async (id) => void (removed = id),
   };
-  await assert.rejects(addStaff(auth, gym, { name: "Bilal", email: "b@gym.pk", role: "desk", password: "secret-123" }), /down/);
+  await assert.rejects(addStaff(auth, gym, { role: "owner" }, { name: "Bilal", email: "b@gym.pk", role: "desk", password: "secret-123" }), /down/);
   assert.equal(removed, "auth-1");
 });
 

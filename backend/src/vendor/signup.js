@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from "crypto";
 import { karachiDateKey } from "../dates.js";
 import { HttpError } from "../errors.js";
 import { mailConfigured, sendGymUserWelcome } from "../mail.js";
+import { connectMailbox } from "../mailbox.js";
 import { GYM_ROLES, checkNewGym, clean, generatePassword, startTerm } from "./actions.js";
 import { slugOf } from "./branding.js";
 
@@ -62,6 +63,8 @@ export async function signupGym(store, visitor, input, auth) {
   if (today.length >= PER_DAY || today.filter((entry) => entry.actorId === visitor).length >= PER_VISITOR) {
     throw new HttpError(429, "Signups are full for today. Please try again tomorrow.");
   }
+
+  if (input.appPassword) gym.settings = { mailbox: await connectMailbox(gym.email, input.appPassword) };
 
   const password = generatePassword();
   // An email that already has a login is refused: linking it here would change someone else's account.

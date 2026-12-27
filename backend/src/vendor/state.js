@@ -164,6 +164,7 @@ export function buildVendorState(vdb, gymDb, actor, mode) {
       ownerName: gym.ownerName,
       phone: gym.phone,
       email: gym.email,
+      mailFrom: gym.settings?.mailbox?.email ?? null, // the app password itself never leaves the server
       branches: gym.branches,
       live: gym.live,
       brand: publicBrand(gym),

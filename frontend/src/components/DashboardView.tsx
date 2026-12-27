@@ -11,16 +11,19 @@ import { RenewSheet } from "./sheets";
 import { Avatar, Card } from "./ui";
 
 export function DashboardView() {
-  const { data, setTab, setFilter } = useGym();
+  const { data, setTab, setFilter, can, isTrainer, refresh } = useGym();
   const gymHref = useGymHref();
   const [renewing, setRenewing] = useState<Member | null>(null);
   const [now, setNow] = useState("");
   useEffect(() => {
     const tick = () => setNow(clock());
     tick();
-    const id = window.setInterval(tick, 30000);
+    const id = window.setInterval(() => {
+      tick();
+      if (document.visibilityState === "visible") void refresh(); // new check-ins appear by themselves
+    }, 30000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [refresh]);
   if (!data) return null;
 
   const paid = data.members.filter((member) => member.status !== "expired");
@@ -95,7 +98,7 @@ export function DashboardView() {
               <p className="text-sm text-amber-300">{endsLabel(member.daysLeft)}</p>
             </div>
             <a aria-label={`Remind ${member.name} on WhatsApp`} href={waLink(member.phone, renewMessage(member))} target="_blank" rel="noreferrer" className="grid h-10 w-10 place-items-center rounded-full bg-[#1faa59] text-[#fff]"><MessageCircle size={16} /></a>
-            <button type="button" onClick={() => setRenewing(member)} className="rounded-full bg-brand px-3 py-2 text-sm font-black text-on-brand">Renew</button>
+            {!isTrainer && <button type="button" onClick={() => setRenewing(member)} className="rounded-full bg-brand px-3 py-2 text-sm font-black text-on-brand">Renew</button>}
           </Card>
         ))}
       </section>
@@ -116,11 +119,11 @@ export function DashboardView() {
       </div>
 
       <div className="contents lg:block lg:space-y-5">
-      <Card className="order-2 p-4">
+      {can("payments") && !isTrainer && <Card className="order-2 p-4">
         <p className="text-sm text-white/50">Revenue in {data.monthLabel}</p>
         <p className="text-4xl font-black tracking-tight">{rs(data.revenue.total)}</p>
         <p className="text-sm text-white/55">Memberships {rs(data.revenue.memberships)} · Add-ons {rs(data.revenue.addons)}</p>
-      </Card>
+      </Card>}
 
       <Chart className="order-3" title="Check-ins · last 14 days" items={data.checkins14.map((day) => ({
         key: day.date,

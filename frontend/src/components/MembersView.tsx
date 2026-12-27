@@ -12,7 +12,7 @@ import { GrantLoginSheet, MemberFormSheet, RenewSheet } from "./sheets";
 import { Avatar, Card, StatusPill } from "./ui";
 
 export function MembersView() {
-  const { data, filter, setFilter, pending, run } = useGym();
+  const { data, filter, setFilter, pending, run, isTrainer } = useGym();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function MembersView() {
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-4xl font-black tracking-tight">Members</h1>
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2.5 font-black text-on-brand"><Plus size={16} /> Add</button>
+        {!isTrainer && <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2.5 font-black text-on-brand"><Plus size={16} /> Add</button>}
       </div>
       <div className="lg:mb-4 lg:flex lg:items-center lg:gap-4">
       <label className="mb-3 flex items-center gap-2 rounded-2xl bg-surface-4 px-4 py-3 text-white/40 lg:mb-0 lg:w-96">
@@ -55,7 +55,7 @@ export function MembersView() {
       </div>
       </div>
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 lg:gap-3">
-        {members.length === 0 && <p className="col-span-full py-8 text-center text-sm text-white/40">No members match.</p>}
+        {members.length === 0 && <p className="col-span-full py-8 text-center text-sm text-white/40">{isTrainer && data.members.length === 0 ? "No members are assigned to you yet. The gym owner assigns them." : "No members match."}</p>}
         {members.map((member) => (
           <button type="button" key={member.id} onClick={() => { setOpenId(member.id); setRenewing(false); }} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-surface-3 px-3 py-3 text-left">
             <Avatar initials={member.initials} color={member.color} />
@@ -81,8 +81,8 @@ export function MembersView() {
           onClose={() => setOpenId(null)}
           onCheckIn={() => run(() => api.checkIn(selected.id, { source: "desk" }), `${selected.firstName} checked in`)}
           onEdit={() => setEditing(true)}
-          onRenew={() => setRenewing(true)}
-          onGrantLogin={!data.viewer.demo && !selected.loginLinked ? () => setGranting(true) : undefined}
+          onRenew={isTrainer ? undefined : () => setRenewing(true)}
+          onGrantLogin={!data.viewer.demo && !isTrainer && !selected.loginLinked ? () => setGranting(true) : undefined}
         />
       )}
       {selected && editing && <MemberFormSheet member={selected} onClose={() => setEditing(false)} />}
@@ -112,9 +112,11 @@ function MemberSheet({
   onClose: () => void;
   onCheckIn: () => void;
   onEdit: () => void;
-  onRenew: () => void;
+  onRenew?: () => void;
   onGrantLogin?: () => void;
 }) {
+  const { data, can } = useGym();
+  const trainer = data?.users?.find((user) => user.id === member.trainerId);
   const visits = useMemo(() => member.recentVisits.slice(0, 8), [member]);
   return (
     <div className="fixed inset-0 z-40">
@@ -145,6 +147,7 @@ function MemberSheet({
           <Row label="Member since" value={longDate(member.joinedOn)} />
           <Row label="Phone" value={member.phone} />
           <Row label="Email" value={member.email || "—"} />
+          {data?.users && <Row label="Trainer" value={trainer?.name ?? "Not assigned"} />}
         </Card>
         <MemberRoutine member={member} />
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -154,7 +157,7 @@ function MemberSheet({
         <button type="button" disabled={pending || member.checkedInToday || member.status === "expired"} onClick={onCheckIn} className="mt-2 w-full rounded-2xl bg-white/10 py-3 font-bold disabled:opacity-40">
           {member.checkedInToday ? "Already checked in today" : "Check in at desk"}
         </button>
-        <button type="button" onClick={onRenew} className="mt-2 w-full rounded-2xl bg-brand py-3 font-black text-on-brand">Renew membership</button>
+        {onRenew && <button type="button" onClick={onRenew} className="mt-2 w-full rounded-2xl bg-brand py-3 font-black text-on-brand">Renew membership</button>}
         {member.loginLinked && <p className="mt-2 text-center text-xs text-white/45">App login is ready. They sign in at /login.</p>}
         {onGrantLogin && (
           <button type="button" onClick={onGrantLogin} className="mt-2 w-full rounded-2xl border border-white/10 py-3 font-bold">Create app login</button>
@@ -169,8 +172,11 @@ function MemberSheet({
             </div>
           ))}
         </div>
+        {can("store") && <>
         <h3 className="mt-5 mb-2 text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Store purchases</h3>
         <PurchaseHistory orders={orders} today={today} />
+        </>}
+        {can("payments") && <>
         <h3 className="mt-5 text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Payments</h3>
         <div className="mt-2 space-y-2">
           {payments.map((payment) => (
@@ -183,6 +189,7 @@ function MemberSheet({
             </Card>
           ))}
         </div>
+        </>}
       </div>
     </div>
   );

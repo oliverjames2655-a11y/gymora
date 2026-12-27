@@ -1,11 +1,12 @@
 import nodemailer from "nodemailer";
+import { openMailbox } from "./mailbox.js";
 import { licenseFor } from "./vendor/state.js";
 
 function env(name) {
   return String(process.env[name] || "").trim();
 }
 
-// All mail goes from GymManagement's own mailbox; gyms need no mail setup.
+// Mail goes from GymManagement's own mailbox, except member mail of a gym that gave its own app password.
 export function mailConfigured() {
   return Boolean(env("GYMORA_SMTP_USER") && env("GYMORA_SMTP_PASS"));
 }
@@ -75,7 +76,7 @@ export async function sendGymUserWelcome({ gymName, slug, name, email, roleLabel
   });
 }
 
-export async function sendMemberWelcome({ owner, gymName, slug, memberName, email, password }) {
+export async function sendMemberWelcome({ owner, gymName, slug, mailbox, memberName, email, password }) {
   // The gym's own address sends signed-out visitors to /login and back.
   const loginUrl = slug ? portalUrl(slug) : `${portalUrl()}/login`;
   const resetUrl = `${portalUrl()}/reset-password`;
@@ -98,7 +99,7 @@ export async function sendMemberWelcome({ owner, gymName, slug, memberName, emai
   const html = `
     <div style="font-family:Arial,sans-serif;background:#0b0d10;color:#f4f4f5;padding:24px">
       <div style="max-width:480px;margin:0 auto;background:#17191f;border:1px solid #2a2d33;border-radius:20px;padding:28px">
-        <p style="margin:0 0 4px;font-size:12px;letter-spacing:.16em;color:#d6ff3f;font-weight:700">GYMMANAGEMENT</p>
+        <p style="margin:0 0 4px;font-size:12px;letter-spacing:.16em;color:#d6ff3f;font-weight:700">${escapeHtml(gymName.toUpperCase())}</p>
         <h1 style="margin:0 0 16px;font-size:22px">Your gym app login</h1>
         <p style="margin:0 0 16px;line-height:1.5;color:#d4d4d8">Assalam o Alaikum ${escapeHtml(firstName)}, ${escapeHtml(owner.name)} at ${escapeHtml(gymName)} created your member login.</p>
         <p style="margin:0 0 8px"><a href="${escapeHtml(loginUrl)}" style="color:#d6ff3f;font-weight:700">${escapeHtml(loginUrl)}</a></p>
@@ -112,35 +113,44 @@ export async function sendMemberWelcome({ owner, gymName, slug, memberName, emai
       </div>
     </div>
   `;
+  const mail = { to: email, subject: `Your ${gymName} app login`, text, html };
+  let failed = null;
+  if (mailbox) {
+    try {
+      await openMailbox(mailbox).sendMail({ ...mail, from: { name: gymName, address: mailbox.email } });
+      return null;
+    } catch (error) {
+      console.error(error);
+      failed = `Your own mailbox ${mailbox.email} could not send. Ask GymManagement to update its app password.`;
+      if (!mailConfigured()) throw new Error(failed);
+    }
+  }
+  // Gmail replaces any other From address with our own, so the gym's email is shown in the sender name.
+  // It is the owner's sign-in email, not the free-text contact email, so nobody can pose as someone else.
   await transporter().sendMail({
-    // Sent by GymManagement under the gym's name; replies go to the gym owner.
-    from: { name: gymName, address: env("GYMORA_SMTP_USER") },
-    ...(owner?.email && { replyTo: { name: owner.name, address: owner.email } }),
-    to: email,
-    subject: `Your ${gymName} app login`,
-    text,
-    html,
+    ...mail,
+    from: { name: owner?.email ? `${gymName} (${owner.email})` : gymName, address: env("GYMORA_SMTP_USER") },
+    ...(owner?.email && { replyTo: { name: gymName, address: owner.email } }),
   });
+  return failed && `Login emailed from GymManagement's mailbox. ${failed}`;
 }
 
 export async function notifyMemberLogin(store, vendorStore, { name, email, password }, gymId) {
-  if (!mailConfigured()) {
+  const vdb = await vendorStore?.snapshot();
+  const license = vdb ? licenseFor(vdb, gymId) : null;
+  const mailbox = vdb?.gyms.find((gym) => gym.id === license?.gymId)?.settings?.mailbox;
+  if (!mailbox && !mailConfigured()) {
     return {
       sent: false,
       error: "Login email was not sent. Set GYMORA_SMTP_USER and GYMORA_SMTP_PASS in backend/.env.",
     };
   }
-  let gymName = "GymManagement";
-  let slug = null;
-  if (vendorStore) {
-    const license = licenseFor(await vendorStore.snapshot(), gymId);
-    if (license?.gymName) gymName = license.gymName;
-    slug = license?.slug ?? null;
-  }
+  const gymName = license?.gymName || "GymManagement";
+  const slug = license?.slug ?? null;
   const owner = (await store.gymOwner()) ?? { name: gymName, email: null };
   try {
-    await sendMemberWelcome({ owner, gymName, slug, memberName: name, email, password });
-    return { sent: true };
+    const warning = await sendMemberWelcome({ owner, gymName, slug, mailbox, memberName: name, email, password });
+    return { sent: true, ...(warning && { error: warning }) };
   } catch (error) {
     console.error(error);
     return { sent: false, error: `Member was saved, but the login email failed: ${error.message}` };

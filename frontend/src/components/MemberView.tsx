@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { QrCode } from "lucide-react";
+import { CircleCheckBig } from "lucide-react";
 import { api } from "@/lib/api";
-import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, visitLabel, waLink } from "@/lib/format";
+import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, timeOf, visitLabel, waLink } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { useGym } from "./GymProvider";
 import { PurchaseHistory } from "./PurchaseHistory";
@@ -56,15 +56,15 @@ export function MemberView() {
           </Card>
           <div className="space-y-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-2xl lg:border lg:border-white/10 lg:bg-surface-3 lg:p-8">
           <div className="grid place-items-center py-2">
-            <div className="grid h-52 w-52 place-items-center rounded-full bg-brand text-center text-on-brand">
-              <div>
-                <QrCode className="mx-auto mb-1" />
-                <p className="text-2xl leading-tight font-black">Scan the gate QR</p>
-                <p className="text-sm font-semibold">with your phone camera</p>
+            <div className={`grid h-52 w-52 place-items-center rounded-full text-center ${member.checkedInToday ? "bg-brand text-on-brand" : "border-4 border-white/10"}`}>
+              <div className="px-6">
+                <CircleCheckBig className="mx-auto mb-1" />
+                <p className="text-2xl leading-tight font-black">{member.checkedInToday ? "Attendance marked" : "Not checked in today"}</p>
+                {member.checkedInToday && <p className="text-sm font-semibold">at {timeOf(member.lastVisitAt!)}</p>}
               </div>
             </div>
           </div>
-          <p className="text-center text-sm text-white/50">Point your camera at the code on the gate screen and tap the link. One check-in per day.</p>
+          {!member.checkedInToday && <p className="text-center text-sm text-white/50">Your gym has not set up its entrance QR yet. Check in at the front desk.</p>}
           <p className="text-center text-sm font-semibold text-white/70">{data.gymQuiet ? "Gym is quiet right now" : "Gym is busy right now"}</p>
           </div>
           <Card className="p-4">

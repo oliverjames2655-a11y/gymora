@@ -5,6 +5,7 @@ import { normalizePhone } from "../actions.js";
 import { CYCLES, INVOICE_METHODS, ROLES, termPrice } from "./catalog.js";
 import { brandingPatch, slugOf } from "./branding.js";
 import { mailConfigured, sendGymUserWelcome } from "../mail.js";
+import { connectMailbox } from "../mailbox.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
@@ -123,6 +124,7 @@ export async function onboardGym(store, actor, input, auth) {
   need(actor, "gyms");
   const { vdb, plan, gym } = await checkNewGym(store, input, auth);
   const { name, ownerName, email } = gym;
+  if (input.appPassword) gym.settings = { mailbox: await connectMailbox(email, input.appPassword) };
   const cycle = CYCLES[input.cycle] ? input.cycle : "trial";
   const manager = vdb.vendorUsers.find((user) => user.id === input.accountManagerId && user.status === "active");
   gym.status = cycle === "trial" ? "trial" : "active";
@@ -139,7 +141,8 @@ export async function onboardGym(store, actor, input, auth) {
   }
 }
 
-export const GYM_ROLES = { owner: "Owner", desk: "Staff" };
+// "desk" was called Staff before trainers were added.
+export const GYM_ROLES = { owner: "Owner", desk: "Manager", trainer: "Trainer" };
 
 export function generatePassword() {
   return randomBytes(9).toString("base64url"); // 12 characters, 72 bits
@@ -230,6 +233,15 @@ export async function updateGym(store, actor, gymId, input) {
   const vdb = await store.snapshot();
   const gym = findGym(vdb, gymId);
   const { patch, changes } = gymPatch(vdb, gym, input);
+  if (input.appPassword) {
+    const mailbox = await connectMailbox(input.email ?? gym.email, input.appPassword);
+    patch.settings = { ...gym.settings, mailbox };
+    changes.push(`member emails to go from ${mailbox.email}`);
+  } else if (input.appPassword === null && gym.settings?.mailbox) {
+    const { mailbox, ...rest } = gym.settings;
+    patch.settings = rest;
+    changes.push(`member emails to stop going from ${mailbox.email}`);
+  }
   if (!changes.length) return;
   await store.update("gyms", gym.id, patch);
   await log(store, actor, gym.id, "gym.update", `Updated ${changes.join(", ")}`);

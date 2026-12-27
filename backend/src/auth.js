@@ -22,6 +22,12 @@ export async function provisionLogin(admin, email, password, options = {}) {
   }
 }
 
+function throwStaff(error) {
+  if (/gym_staff_role_check/.test(error.message || "")) throw new HttpError(503, "Trainers are not set up yet. Run supabase/roles-migration.sql in the Supabase SQL editor.");
+  if (error.code === "23505") throw new HttpError(409, "This email or login is already a gym user.");
+  throw new HttpError(500, `Could not save the gym user (${error.message}).`);
+}
+
 export function createAuth() {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
   if (Boolean(url) !== Boolean(key)) throw new Error("Set both backend Supabase variables, or clear both for local demo mode.");
@@ -75,11 +81,11 @@ export function createAuth() {
     },
     async addGymStaff({ gymId, name, email, role, authUserId }) {
       const { error } = await admin.from("gym_staff").insert({ gym_id: gymId, name, email, role, status: "active", auth_user_id: authUserId });
-      if (error) throw new HttpError(error.code === "23505" ? 409 : 500, error.code === "23505" ? "This email or login is already a gym user." : `Could not save the gym user (${error.message}).`);
+      if (error) throwStaff(error);
     },
     async updateGymStaff(id, patch) {
       const { error } = await admin.from("gym_staff").update(patch).eq("id", id);
-      if (error) throw new HttpError(500, `Could not save the gym user (${error.message}).`);
+      if (error) throwStaff(error);
     },
     async deleteLogin(userId) {
       const { error } = await admin.auth.admin.deleteUser(userId);

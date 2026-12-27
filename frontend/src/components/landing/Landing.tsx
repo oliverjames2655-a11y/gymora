@@ -21,7 +21,7 @@ const H2 = "max-w-2xl text-4xl leading-[1.05] font-black tracking-tight text-bal
 const CTA = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-6 font-black text-on-brand transition hover:brightness-110 active:scale-[0.98]";
 
 const TOOLS = [
-  ["Gate QR", "Put it on any screen at the door. The code changes every 30 seconds, so nobody checks in from home."],
+  ["Entrance QR", "Stick one code at the door. A scan counts only at the gym's location, so nobody checks in from home."],
   ["Renewals", "See who expires this week and renew them in a tap: cash, card, JazzCash or Easypaisa."],
   ["Store and stock", "PT sessions, diet plans and protein. Members request, you hand over, the stock count follows."],
   ["Payments", "Every membership and sale in one list, with this month's total on your home screen."],

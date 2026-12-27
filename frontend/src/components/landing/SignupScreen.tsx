@@ -13,6 +13,7 @@ import { DEFAULT_COLORS, initials, themeCss } from "@/lib/theme";
 import { ThemeToggle } from "../ThemeToggle";
 import { Logo } from "../ui";
 import { BrandingFields, slugify, type BrandingForm } from "../vendor/BrandingFields";
+import { AppPasswordField } from "../vendor/AppPasswordField";
 import { Button, Field, Input } from "../vendor/kit";
 import { BillingSwitch, PlanCards } from "./PlanPicker";
 import { usePlans } from "./usePlans";
@@ -27,7 +28,7 @@ export function SignupScreen() {
   const [picked, setPicked] = useState(params.get("plan") ?? "");
   const [billing, setBilling] = useState<Billing>(params.get("billing") === "annual" ? "annual" : "monthly");
   const [step, setStep] = useState(picked ? 1 : 0);
-  const [form, setForm] = useState({ name: (params.get("name") ?? "").slice(0, 60), city: "", ownerName: "", phone: "", email: "", branches: "1" });
+  const [form, setForm] = useState({ name: (params.get("name") ?? "").slice(0, 60), city: "", ownerName: "", phone: "", email: "", appPassword: "", branches: "1" });
   const [branding, setBranding] = useState<BrandingForm>(() => {
     const { primaryColor, secondaryColor, surface } = LOOKS.find((look) => look.id === params.get("look")) ?? DEFAULT_COLORS;
     return { slug: "", logo: null, primaryColor, secondaryColor, surface };
@@ -111,6 +112,7 @@ export function SignupScreen() {
                     <Field label="Your name"><Input required minLength={2} maxLength={60} value={form.ownerName} onChange={set("ownerName")} placeholder="Faraz Siddiqui" autoComplete="name" /></Field>
                     <Field label="Mobile"><Input required type="tel" inputMode="tel" pattern="(\+?92|0)[\s\-]?3[\d\s\-]{9,12}" title="A mobile like 0300-1234567" value={form.phone} onChange={set("phone")} placeholder="0300-1234567" autoComplete="tel" /></Field>
                     <div className="sm:col-span-2"><Field label="Email" hint="Your login and password are sent here, so check the spelling."><Input required type="email" value={form.email} onChange={set("email")} placeholder="you@example.com" autoComplete="email" /></Field></div>
+                    <div className="sm:col-span-2"><AppPasswordField value={form.appPassword} onValue={(appPassword) => setForm((f) => ({ ...f, appPassword }))} email={form.email} /></div>
                     {plan && plan.branchLimit > 1 && <Field label="Branches"><Input required type="number" min={1} max={plan.branchLimit} value={form.branches} onChange={set("branches")} /></Field>}
                   </div>
                 ) : (

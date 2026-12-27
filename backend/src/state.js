@@ -22,7 +22,7 @@ function countWeek(dates, monday) {
   return count;
 }
 
-export function buildState(db, mode, gym, isOwner = false) {
+export function buildState(db, mode, gym, isOwner = false, seesEntrance = isOwner) {
   const today = karachiDateKey();
   const month = monthKey(today);
   const stamped = db.checkins.map((checkin) => ({
@@ -97,6 +97,7 @@ export function buildState(db, mode, gym, isOwner = false) {
       recentVisits: visits.slice(0, 40).map((visit) => ({ at: visit.at, source: visit.source })),
       routineId: member.routineId ?? null,
       routineAssignedOn: member.routineAssignedOn ?? null,
+      trainerId: member.trainerId ?? null,
       weekDone: doneByMember.get(member.id) ?? {},
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
@@ -193,7 +194,7 @@ export function buildState(db, mode, gym, isOwner = false) {
     today,
     monthLabel: monthLabel(),
     gymQuiet: current < peak * 0.35,
-    gym: gymDetails(gym, isOwner),
+    gym: gymDetails(gym, isOwner, seesEntrance),
     plans: Object.values(plansFor(gym)),
     methods: [
       { id: "cash", label: "Cash" },

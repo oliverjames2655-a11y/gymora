@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: PRODUCT,
   description: "Gym check-ins, memberships and the store.",
   applicationName: PRODUCT,
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

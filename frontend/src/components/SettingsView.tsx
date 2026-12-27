@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { MapPin } from "lucide-react";
 import { api } from "@/lib/api";
+import { visitLabel } from "@/lib/format";
+import { currentPosition } from "@/lib/location";
 import { useBrand, useReloadBrand } from "./BrandProvider";
 import { useGym } from "./GymProvider";
 import { Card, Switch, inputClass } from "./ui";
@@ -35,6 +38,7 @@ export function SettingsView() {
           )}
         </Section>
         <div className="space-y-4 lg:space-y-6">
+          <LocationCard />
           <Section title="Shown to members" hint="Members see these in their Account tab. Leave a box empty to hide it." initial={{ hours: gym.hours, address: gym.address, deskPhone: gym.deskPhone }}>
             {(form, set) => (
               <>
@@ -69,6 +73,33 @@ export function SettingsView() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Members' scans count only near this spot. */
+function LocationCard() {
+  const { data, pending, run } = useGym();
+  const [finding, setFinding] = useState(false);
+  const { location } = data!.gym;
+  const save = async () => {
+    setFinding(true);
+    await run(async () => api.saveSettings({ location: await currentPosition() }), "Gym location saved");
+    setFinding(false);
+  };
+  return (
+    <Card className="p-4 lg:p-6">
+      <h2 className="text-lg font-black">Gym location</h2>
+      <p className="text-sm text-white/50">Stand inside the gym with your phone and press the button. Members can mark attendance only near this spot.</p>
+      {location ? (
+        <p className="mt-4 text-sm">
+          <span className="font-bold text-emerald-300">Location set</span> <span className="text-white/50">· {visitLabel(location.setAt, data!.today)} ·</span>{" "}
+          <a href={`https://www.google.com/maps?q=${location.lat},${location.lng}`} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink">See on map</a>
+        </p>
+      ) : <p className="mt-4 text-sm font-bold text-amber-300">Not set yet</p>}
+      <button type="button" disabled={pending || finding} onClick={() => void save()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-on-brand disabled:opacity-40 sm:w-auto sm:px-8">
+        <MapPin size={18} /> <span className="font-black">{finding ? "Finding your location…" : location ? "Update to my current location" : "Use my current location"}</span>
+      </button>
+    </Card>
   );
 }
 
