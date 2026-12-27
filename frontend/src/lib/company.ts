@@ -9,7 +9,7 @@ export const AGENCY = { name: "BranndX", url: "https://branndx.com" };
  * null = not confirmed yet: the site shows a highlighted placeholder. Fill every one before publishing.
  */
 export const COMPANY: Record<keyof typeof PLACEHOLDERS, string | null> = {
-  legalName: null, // exactly as on the registration and the bank account
+  legalName: "GymManagement", // exactly as on the registration and the bank account
   address: "Near Shahrah-e-Faisal, 2 Block, PIB Colony, Karachi, 75350, Pakistan",
   phone: "+92 322 8257686",
   email: "gymora22@gmail.com",
