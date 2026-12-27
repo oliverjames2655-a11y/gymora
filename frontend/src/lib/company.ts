@@ -19,7 +19,7 @@ export const COMPANY: Record<keyof typeof PLACEHOLDERS, string | null> = {
   refundTime: "10 working days",
   cancelNotice: "You can cancel at any time. Your plan keeps working until the end of the period you have paid for. Unused days are not refunded, except where the refund rules below apply.",
   dataRetention: "90 days",
-  policyDate: null, // the day the site goes live with these policies, like "1 January 2027"
+  policyDate: "27 December 2026", // the day the site went live with these policies
 };
 
 export const MAP = {
