@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Moon, Plus, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { MUSCLES, musclesOf } from "@/lib/muscles";
 import { copyDay, DAYS, draftProblem, LEVELS, LIBRARY, libraryExercise, newExercise, type RoutineDraft } from "@/lib/routines";
-import type { Exercise, RoutineDay } from "@/lib/types";
+import type { Exercise, MuscleId, RoutineDay } from "@/lib/types";
 import { useGym } from "./GymProvider";
 import { Card, SectionLabel } from "./ui";
 
@@ -145,6 +146,7 @@ export function RoutineBuilder({ id, start, onClose }: { id: string | null; star
                           <label>Rest (sec)<input type="number" inputMode="numeric" min={0} max={600} step={15} value={item.rest} onChange={(event) => edit(index, { rest: Number(event.target.value) })} className={FIELD} /></label>
                         </div>
                         <input aria-label={`Tip for ${item.name || "exercise"}`} value={item.note} maxLength={160} placeholder="Tip (optional), e.g. keep your back straight" onChange={(event) => edit(index, { note: event.target.value })} className={`${FIELD} text-sm`} />
+                        <BodyParts exercise={item} onChange={(muscles) => edit(index, { muscles })} />
                       </Card>
                     </li>
                   ))}
@@ -191,6 +193,23 @@ export function RoutineBuilder({ id, start, onClose }: { id: string | null; star
         </div>
       </footer>
     </div>
+  );
+}
+
+/** Which parts light up on the member's body map. Filled in from the name until the gym picks its own. */
+function BodyParts({ exercise, onChange }: { exercise: Exercise; onChange: (muscles: MuscleId[]) => void }) {
+  const picked = musclesOf(exercise);
+  const names = MUSCLES.filter((item) => picked.includes(item.id)).map((item) => item.label).join(", ");
+  return (
+    <details className="mt-2 rounded-xl bg-black/20 px-3 py-2 text-sm">
+      <summary className="cursor-pointer text-white/55">Body part: <span className={`font-bold ${names ? "text-rose-300" : "text-white/70"}`}>{names || (exercise.name.trim() ? "none, tap to pick" : "from the name")}</span></summary>
+      <div className="mt-2 flex flex-wrap gap-1.5 pb-1">
+        {MUSCLES.map(({ id, label }) => {
+          const on = picked.includes(id);
+          return <button key={id} type="button" aria-pressed={on} onClick={() => onChange(on ? picked.filter((item) => item !== id) : [...picked, id])} className={`rounded-full px-3 py-1.5 ${on ? "bg-rose-500 text-[#fff]" : "bg-white/8 text-white/70"}`}><span className="text-xs font-bold">{label}</span></button>;
+        })}
+      </div>
+    </details>
   );
 }
 

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { rs } from "@/lib/format";
 import { generateAppPassword } from "@/lib/password";
 import type { Member, Product } from "@/lib/types";
+import { levelOf, LEVELS } from "@/lib/routines";
 import { useGym } from "./GymProvider";
 import { ProductPhoto, Sheet } from "./ui";
 
@@ -71,26 +72,52 @@ export function PlanFields({
   );
 }
 
-export function AddSheet({ onClose }: { onClose: () => void }) {
+function RoutineSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { data } = useGym();
+  if (!data) return null;
+  const picked = data.routines.find((routine) => routine.id === value);
+  return (
+    <label className="block text-sm text-white/55">
+      Exercise routine
+      <select value={picked ? value : ""} disabled={!data.routines.length} onChange={(event) => onChange(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-surface-4 px-4 py-3 text-base text-white outline-none focus:border-brand/60 disabled:opacity-50">
+        <option value="">No routine</option>
+        {LEVELS.map(({ id, label }) => {
+          const list = data.routines.filter((routine) => routine.level === id);
+          return list.length > 0 && <optgroup key={id} label={label}>{list.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</optgroup>;
+        })}
+      </select>
+      <span className="mt-1 block text-xs text-white/40">
+        {!data.routines.length ? "Make a routine in the Routines tab first, then assign it here." : picked ? `${levelOf(picked.level).label} · ${picked.days.filter((day) => !day.off).length} workout days a week` : "You can also assign one later."}
+      </span>
+    </label>
+  );
+}
+
+/** New member; with a member given, the same form edits their details. */
+export function MemberFormSheet({ member, onClose }: { member?: Member; onClose: () => void }) {
   const { data, pending, run } = useGym();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(member?.name ?? "");
+  const [phone, setPhone] = useState(member?.phone ?? "");
+  const [email, setEmail] = useState(member?.email ?? "");
+  const [routineId, setRoutineId] = useState(member?.routineId ?? "");
   const [password, setPassword] = useState("");
-  const [gender, setGender] = useState("male");
+  const [gender, setGender] = useState<string>(member?.gender ?? "male");
   const [plan, setPlan] = useState("monthly");
   const [method, setMethod] = useState("cash");
-  const needsLogin = Boolean(data && !data.viewer.demo);
+  const needsLogin = Boolean(!member && data && !data.viewer.demo);
   const price = data?.plans.find((item) => item.id === plan)?.price ?? 0;
   const ready = name.trim().length > 1 && /^03\d{2}-?\d{7}$/.test(phone.trim()) && (!needsLogin || (Boolean(email.trim()) && password.length >= 8));
 
   return (
-    <Sheet title="New member" onClose={onClose}>
+    <Sheet title={member ? `Edit ${member.firstName}` : "New member"} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();
-          const ok = await run(() => api.addMember({ name, phone, email, password, gender, plan, method }), `${name.trim()} added`);
+          const person = { name, phone, email, gender, routineId: routineId || null };
+          const ok = member
+            ? await run(() => api.updateMember(member.id, person), `${name.trim()} updated`)
+            : await run(() => api.addMember({ ...person, password, plan, method }), `${name.trim()} added`);
           if (ok) onClose();
         }}
       >
@@ -104,7 +131,8 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
         </label>
         <label className="block text-sm text-white/55">
           {needsLogin ? "Email (for app login)" : "Email (optional)"}
-          <input type="email" required={needsLogin} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-base text-white outline-none" />
+          <input type="email" required={needsLogin} disabled={member?.loginLinked} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-base text-white outline-none disabled:opacity-50" />
+          {member?.loginLinked && <span className="mt-1 block text-xs text-white/40">They sign in with this email, so it cannot be changed here.</span>}
         </label>
         {needsLogin && <AppPasswordField value={password} onChange={setPassword} />}
         <div className="grid grid-cols-2 gap-2">
@@ -115,9 +143,12 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </div>
-        <PlanFields plan={plan} method={method} onPlan={setPlan} onMethod={setMethod} />
+        <RoutineSelect value={routineId} onChange={setRoutineId} />
+        {member
+          ? <p className="text-xs text-white/40">To change the plan or dates, use Renew membership.</p>
+          : <PlanFields plan={plan} method={method} onPlan={setPlan} onMethod={setMethod} />}
         <button type="submit" disabled={!ready || pending} className="w-full rounded-2xl bg-brand py-3.5 text-base font-black text-on-brand disabled:opacity-40">
-          Add member · {rs(price)}
+          {member ? "Save changes" : `Add member · ${rs(price)}`}
         </button>
       </form>
     </Sheet>

@@ -1,13 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CirclePlay, Clock, Dumbbell, Moon, Play, Trophy, X } from "lucide-react";
+import { CalendarRange, Check, ChevronLeft, ChevronRight, CirclePlay, Clock, Dumbbell, Moon, Play, Share2, Trophy, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { dayIndex, dayMinutes, dayProgress, DAYS, howToLink, restLabel, weekDates, weekProgress } from "@/lib/routines";
-import type { Exercise, Member, RoutineDay } from "@/lib/types";
+import { dayMuscles, muscleLabel, musclesOf } from "@/lib/muscles";
+import type { Exercise, Member, MuscleId, Routine, RoutineDay } from "@/lib/types";
 import { useGym } from "./GymProvider";
 import { LevelPill } from "./RoutinesView";
-import { Card, SectionLabel } from "./ui";
+import { Card, SectionLabel, Sheet } from "./ui";
+
+const ShareStory = dynamic(() => import("./ShareStory").then((mod) => mod.ShareStory), { ssr: false });
+
+// The 3D library is large, so it loads only when a member opens this tab.
+const BodyMap = dynamic(() => import("./BodyMap").then((mod) => mod.BodyMap), { ssr: false, loading: () => <div className="h-[58dvh] max-h-[620px] min-h-[380px] animate-pulse rounded-3xl bg-surface-3" /> });
 
 /** Today's workout on the member's home screen. Shows nothing until the gym assigns a routine. */
 export function TodayWorkout({ member }: { member: Member }) {
@@ -31,7 +38,9 @@ export function TodayWorkout({ member }: { member: Member }) {
 
 export function WorkoutView({ member }: { member: Member }) {
   const { data, pending, run } = useGym();
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | "all" | null>(null);
+  const [part, setPart] = useState<MuscleId | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
   if (!data) return null;
   const routine = data.routines.find((item) => item.id === member.routineId);
@@ -50,7 +59,8 @@ export function WorkoutView({ member }: { member: Member }) {
 
   const today = dayIndex(data.today);
   const dates = weekDates(data.today);
-  const selected = picked ?? today;
+  const all = picked === "all";
+  const selected = picked === null || picked === "all" ? today : picked;
   const date = dates[selected];
   const day = routine.days[selected];
   const ticks = member.weekDone[date] ?? [];
@@ -59,6 +69,9 @@ export function WorkoutView({ member }: { member: Member }) {
   const future = selected > today;
   const nextIndex = [1, 2, 3, 4, 5, 6, 7].map((step) => (selected + step) % 7).find((index) => !routine.days[index].off)!;
   const next = routine.days[nextIndex];
+  const shownDays = all ? DAYS.map((_, index) => index) : [selected];
+  const parts = dayMuscles(shownDays.map((index) => routine.days[index]));
+  const pickDay = (value: number | "all") => { setPicked(value); setPart(null); };
   const tick = (exerciseId: string, done: boolean) => run(() => api.logExercise(member.id, { date, exerciseId, done }));
 
   return (
@@ -69,12 +82,12 @@ export function WorkoutView({ member }: { member: Member }) {
         {routine.note && <p className="mt-1 text-sm text-white/60">{routine.note}</p>}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 lg:max-w-2xl" role="group" aria-label="Day">
+      <div className="grid grid-cols-8 gap-1 sm:gap-1.5 lg:max-w-2xl" role="group" aria-label="Day">
         {routine.days.map((item, index) => {
           const state = dayProgress(item, member.weekDone[dates[index]]);
-          const active = selected === index;
+          const active = !all && selected === index;
           return (
-            <button key={dates[index]} type="button" aria-pressed={active} aria-label={`${DAYS[index]}${index === today ? ", today" : ""}: ${item.off ? "rest day" : state.complete ? "done" : `${state.done} of ${state.total} done`}`} onClick={() => setPicked(index)} className={`flex flex-col items-center gap-1 rounded-xl border py-2 ${active ? "border-brand bg-brand/15" : index === today ? "border-brand/50" : "border-white/10 bg-surface-3"}`}>
+            <button key={dates[index]} type="button" aria-pressed={active} aria-label={`${DAYS[index]}${index === today ? ", today" : ""}: ${item.off ? "rest day" : state.complete ? "done" : `${state.done} of ${state.total} done`}`} onClick={() => pickDay(index)} className={`flex flex-col items-center gap-1 rounded-xl border py-2 ${active ? "border-brand bg-brand/15" : index === today ? "border-brand/50" : "border-white/10 bg-surface-3"}`}>
               <span className="text-[11px] font-bold text-white/60">{DAYS[index].slice(0, 3)}</span>
               <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-black ${state.complete ? "bg-emerald-400 text-[#fff]" : item.off ? "text-white/30" : "bg-white/8"}`}>
                 {state.complete ? <Check size={14} strokeWidth={3} /> : item.off ? <Moon size={14} /> : Number(dates[index].slice(-2))}
@@ -82,16 +95,27 @@ export function WorkoutView({ member }: { member: Member }) {
             </button>
           );
         })}
+        <button type="button" aria-pressed={all} aria-label="All days" onClick={() => pickDay("all")} className={`flex flex-col items-center gap-1 rounded-xl border py-2 ${all ? "border-brand bg-brand/15" : "border-white/10 bg-surface-3"}`}>
+          <span className="text-[11px] font-bold text-white/60">All</span>
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-white/8"><CalendarRange size={14} /></span>
+        </button>
       </div>
 
-      {day.off ? (
-        <Card className="grid place-items-center gap-2 px-4 py-12 text-center lg:max-w-2xl">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="min-w-0 lg:sticky lg:top-6">
+        <BodyMap parts={parts} focused={part} onPick={setPart} empty={day.off ? "Rest day: no body part to train." : "No body part is set for these exercises. See the list for what to do."} />
+      </div>
+      <div className="min-w-0">
+      {all ? (
+        <WeekList routine={routine} today={today} onPick={pickDay} />
+      ) : day.off ? (
+        <Card className="grid place-items-center gap-2 px-4 py-12 text-center">
           <Moon className="text-white/40" />
           <p className="text-xl font-black">Rest day</p>
           <p className="text-sm text-white/50">Let your muscles recover. Next workout: {DAYS[nextIndex]}{next.title && `, ${next.title}`}.</p>
         </Card>
       ) : (
-        <div className="space-y-3 lg:max-w-2xl">
+        <div className="space-y-3">
           <div>
             <SectionLabel>{selected === today ? "Today" : DAYS[selected]}</SectionLabel>
             <h2 className="mt-1 text-2xl font-black">{day.title || "Workout"}</h2>
@@ -103,6 +127,9 @@ export function WorkoutView({ member }: { member: Member }) {
             <button type="button" onClick={() => { setPicked(selected); setPlaying(date); }} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-black text-on-brand">
               <Play size={20} fill="currentColor" /> {progress.complete ? "Do it again" : progress.done ? "Continue workout" : "Start workout"}
             </button>
+          )}
+          {progress.complete && (
+            <button type="button" onClick={() => setSharing(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-brand/50 bg-brand/10 py-3.5 text-brand-ink"><Share2 size={18} /> <span className="font-black">Share to your story</span></button>
           )}
           <ol className="space-y-2">
             {day.exercises.map((item, index) => {
@@ -127,8 +154,75 @@ export function WorkoutView({ member }: { member: Member }) {
         </div>
       )}
 
-      {playing === date && !day.off && <Player day={day} ticks={ticks} onTick={(id) => tick(id, true)} onClose={() => setPlaying(null)} />}
+      </div>
+      </div>
+
+      {part && <PartSheet part={part} routine={routine} days={shownDays} doneOn={(index) => member.weekDone[dates[index]] ?? []} onClose={() => setPart(null)} />}
+      {!all && playing === date && !day.off && <Player day={day} ticks={ticks} onTick={(id) => tick(id, true)} onShare={() => setSharing(true)} onClose={() => setPlaying(null)} />}
+      {sharing && !day.off && <ShareStory member={member} day={day} parts={parts} when={selected === today ? "Today" : DAYS[selected]} week={week} onClose={() => setSharing(false)} />}
     </>
+  );
+}
+
+/** The whole week at a glance, next to the body map. */
+function WeekList({ routine, today, onPick }: { routine: Routine; today: number; onPick: (day: number) => void }) {
+  return (
+    <div className="space-y-2">
+      <SectionLabel>All days</SectionLabel>
+      {routine.days.map((day, index) => (
+        <button key={DAYS[index]} type="button" onClick={() => onPick(index)} className={`flex w-full items-center gap-3 rounded-2xl border bg-surface-3 p-4 text-left ${index === today ? "border-brand/50" : "border-white/10"}`}>
+          <span className="w-10 shrink-0 text-sm font-black text-white/50">{DAYS[index].slice(0, 3)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-black">{day.off ? "Rest day" : day.title || "Workout"}</span>
+            {!day.off && <span className="block text-sm text-white/50">{dayMuscles([day]).map(muscleLabel).join(", ") || `${day.exercises.length} exercises`}</span>}
+          </span>
+          {day.off ? <Moon size={16} className="text-white/30" /> : <ChevronRight className="shrink-0 text-white/40" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What to do for one body part, on one day or on every day that trains it. */
+function PartSheet({ part, routine, days, doneOn, onClose }: { part: MuscleId; routine: Routine; days: number[]; doneOn: (day: number) => string[]; onClose: () => void }) {
+  const groups = days.map((index) => ({ index, exercises: routine.days[index].exercises.filter((item) => musclesOf(item).includes(part)) })).filter((group) => group.exercises.length);
+  const exercises = groups.flatMap((group) => group.exercises);
+  const sets = exercises.reduce((sum, item) => sum + item.sets, 0);
+  return (
+    <Sheet title={muscleLabel(part)} onClose={onClose}>
+      <div className="flex items-center gap-4 rounded-2xl bg-[linear-gradient(135deg,#e11d48,#7f1d1d)] p-4 text-[#fff]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#fff]/20"><Dumbbell size={22} /></span>
+        <span>
+          <span className="block text-xl font-black">{exercises.length} exercise{exercises.length === 1 ? "" : "s"} · {sets} set{sets === 1 ? "" : "s"}</span>
+          <span className="block text-sm opacity-80">{groups.map((group) => DAYS[group.index]).join(", ")}</span>
+        </span>
+      </div>
+      {groups.map((group) => (
+        <section key={group.index} className="mt-4 space-y-3">
+          {days.length > 1 && <SectionLabel>{DAYS[group.index]}</SectionLabel>}
+          {group.exercises.map((item) => (
+            <Card key={item.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-lg leading-tight font-black break-words">{item.name}</h3>
+                  {doneOn(group.index).includes(item.id) && <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-300"><Check size={14} strokeWidth={3} /> Done</p>}
+                </div>
+                <HowTo name={item.name} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                {[["Sets", item.sets], [/[a-z]/i.test(item.reps) ? "Each set" : "Reps", item.reps], ["Rest", item.rest ? restLabel(item.rest) : "None"]].map(([label, value]) => (
+                  <div key={label} className="flex flex-col-reverse rounded-xl bg-white/5 px-1 py-2.5">
+                    <dt className="text-[11px] font-semibold text-white/50">{label}</dt>
+                    <dd className="text-xl font-black break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {item.note && <p className="mt-3 rounded-xl border-l-4 border-rose-500 bg-white/5 px-3 py-2 text-sm text-white/75">{item.note}</p>}
+            </Card>
+          ))}
+        </section>
+      ))}
+    </Sheet>
   );
 }
 
@@ -139,7 +233,7 @@ function HowTo({ name }: { name: string }) {
 }
 
 /** One exercise at a time, in order: do a set, rest on the timer, next set, next exercise. */
-function Player({ day, ticks, onTick, onClose }: { day: RoutineDay; ticks: string[]; onTick: (id: string) => Promise<boolean>; onClose: () => void }) {
+function Player({ day, ticks, onTick, onShare, onClose }: { day: RoutineDay; ticks: string[]; onTick: (id: string) => Promise<boolean>; onShare: () => void; onClose: () => void }) {
   const { pending } = useGym();
   const [index, setIndex] = useState(() => Math.max(0, day.exercises.findIndex((item) => !ticks.includes(item.id))));
   const [setsDone, setSetsDone] = useState<Record<string, number>>({});
@@ -199,7 +293,8 @@ function Player({ day, ticks, onTick, onClose }: { day: RoutineDay; ticks: strin
               <p className="mt-1 text-white/55">{left ? `${left} skipped exercise${left === 1 ? " is" : "s are"} still open.` : `${day.exercises.length} exercises done. Drink some water.`}</p>
               <div className="mt-6 grid gap-2">
                 {left > 0 && <button type="button" onClick={() => { setFinished(false); go(day.exercises.findIndex((item) => !ticks.includes(item.id))); }} className="rounded-2xl bg-white/10 px-8 py-3.5 font-bold">Do the skipped ones</button>}
-                <button type="button" onClick={onClose} className="rounded-2xl bg-brand px-8 py-3.5 font-black text-on-brand">Close</button>
+                {left === 0 && <button type="button" onClick={onShare} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-8 py-3.5 text-on-brand"><Share2 size={18} /> <span className="font-black">Share to your story</span></button>}
+                <button type="button" onClick={onClose} className={`rounded-2xl px-8 py-3.5 ${left ? "bg-brand text-on-brand" : "bg-white/10"}`}><span className="font-black">Close</span></button>
               </div>
             </div>
           </div>

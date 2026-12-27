@@ -9,7 +9,7 @@ function isVendorPath(path: string) {
   return path === "/vendor" || path.startsWith("/vendor/");
 }
 
-const NOT_GYMS = new Set(["login", "vendor", "reset-password", "api", "check-in", "gate", "app", "signup"]);
+const NOT_GYMS = new Set(["login", "vendor", "reset-password", "api", "check-in", "gate", "app", "signup", "about", "contact", "terms", "privacy", "refund-policy", "service-policy"]);
 
 /** The gym slug in a gym-app path like /iron-republic/check-in, or null. */
 export function gymSlugOf(path: string) {

@@ -167,7 +167,7 @@ export function BrandingFields({ value, name, onChange, slugTouched = true, onSl
         <h3 className="text-sm font-black">Branding</h3>
         <p className="text-xs text-white/45">The gym&apos;s own address, logo and colours on its owner and member apps.</p>
       </div>
-      <Section title="Web address" hint={lockSlug ? "Members already use this link, so only Gymora support can change it." : undefined}>
+      <Section title="Web address" hint={lockSlug ? "Members already use this link, so only GymManagement support can change it." : undefined}>
         <div className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-surface-1 focus-within:border-brand/60">
           <span className="shrink-0 pl-3.5 text-sm text-white/40">{origin}/</span>
           <input

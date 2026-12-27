@@ -34,12 +34,12 @@ export function gymDetails(gym, isOwner) {
 
 const PROFILE = ["city", "phone", "email", "logo", "primaryColor", "secondaryColor", "surface"];
 
-/** The owner updates their own gym. The web address and branches stay with Gymora. */
+/** The owner updates their own gym. The web address and branches stay with GymManagement. */
 export async function updateSettings(vendorStore, gymId, actorName, input) {
   const vdb = await vendorStore.snapshot();
   const gym = vdb.gyms.find((item) => item.id === gymId);
   const own = Object.fromEntries(PROFILE.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
-  // The gym's and owner's names appear in emails from Gymora's mailbox, so no links in them.
+  // The gym's and owner's names appear in emails from GymManagement's mailbox, so no links in them.
   if (input.name !== undefined) own.name = plainText(input.name, "Gym name", 60);
   if (input.ownerName !== undefined) own.ownerName = plainText(input.ownerName, "Owner name", 60);
   const { patch, changes } = gymPatch(vdb, gym, own);

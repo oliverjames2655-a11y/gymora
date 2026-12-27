@@ -1,0 +1,11 @@
+body.glb
+
+3D anatomy adapted from:
+- Z-Anatomy, https://www.z-anatomy.com, CC BY-SA 4.0
+- BodyParts3D, (c) The Database Center for Life Science, CC BY 4.0
+
+Changes: muscles and bones were selected, grouped by body part, simplified, cut open over the
+abdomen and the lower back, given baked shadows, and compressed.
+
+This file (body.glb only) is shared under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+The rest of the app is not covered by this licence.

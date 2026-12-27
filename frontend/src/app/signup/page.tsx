@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignupScreen } from "@/components/landing/SignupScreen";
+import { PRODUCT } from "@/lib/company";
 
 export const metadata: Metadata = {
-  title: "Create your gym · Gymora",
+  title: `Create your gym · ${PRODUCT}`,
   description: "Pick a plan, enter your gym's details and choose its look. Free for 14 days.",
 };
 

@@ -22,7 +22,7 @@ function AddGymUserModal({ gym, onClose }: { gym: Gym; onClose: () => void }) {
     if (await run(() => vendorApi.addGymUser(gym.id, form), `${form.name.trim()} added. Login emailed to ${form.email.trim()}`)) onClose();
   };
   return (
-    <Modal title={`Add a user to ${gym.name}`} hint="A password is generated and emailed to them from Gymora's mailbox." onClose={onClose}>
+    <Modal title={`Add a user to ${gym.name}`} hint="A password is generated and emailed to them from GymManagement's mailbox." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Full name"><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} autoFocus placeholder="Ali Raza" required /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="ali@gym.pk" required /></Field>
@@ -104,8 +104,8 @@ export function GymDetailView() {
   const prev = gym.stats[gym.stats.length - 2];
   const firstName = gym.ownerName.split(" ")[0];
   const reminder = gym.overdue
-    ? `Assalam o Alaikum ${firstName}! Gymora se baat ho rahi hai. ${gym.name} ki ${rs(gym.overdue)} ki invoice overdue hai. Meherbani kar ke jaldi clear kar dein taa ke service chalti rahe. Shukriya!`
-    : `Assalam o Alaikum ${firstName}! Gymora se baat ho rahi hai. ${gym.name} ke account ke hawale se rabta kar rahe hain.`;
+    ? `Assalam o Alaikum ${firstName}! GymManagement se baat ho rahi hai. ${gym.name} ki ${rs(gym.overdue)} ki invoice overdue hai. Meherbani kar ke jaldi clear kar dein taa ke service chalti rahe. Shukriya!`
+    : `Assalam o Alaikum ${firstName}! GymManagement se baat ho rahi hai. ${gym.name} ke account ke hawale se rabta kar rahe hain.`;
 
   const saveNote = async (e: React.FormEvent) => {
     e.preventDefault();

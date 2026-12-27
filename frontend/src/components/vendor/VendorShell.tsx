@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Building2, CreditCard, Dumbbell, ExternalLink, Layers, LayoutDashboard, Repeat, Users } from "lucide-react";
 import type { ReactNode } from "react";
+import { PRODUCT } from "@/lib/company";
 import { SignOutButton } from "../SignOutButton";
 import { ThemeToggle } from "../ThemeToggle";
 import { Button } from "./kit";
@@ -26,8 +27,8 @@ function Brand() {
         <Dumbbell size={20} strokeWidth={2.5} />
       </span>
       <span className="leading-tight">
-        <span className="block text-xl font-black tracking-tight">
-          Gym<span className="text-brand-ink">ora</span>
+        <span className="block text-lg font-black tracking-tight">
+          {PRODUCT.slice(0, 3)}<span className="text-brand-ink">{PRODUCT.slice(3)}</span>
         </span>
         <span className="block text-[10px] font-bold tracking-[0.2em] text-white/40 uppercase">Vendor console</span>
       </span>

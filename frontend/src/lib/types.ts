@@ -40,9 +40,11 @@ export type Member = {
   weekDone: Record<string, string[]>;
 };
 
+export type MuscleId = "chest" | "shoulders" | "traps" | "back" | "lowerback" | "biceps" | "triceps" | "forearms" | "abs" | "obliques" | "glutes" | "quads" | "hamstrings" | "adductors" | "calves";
+
 export type Level = "beginner" | "advanced" | "pro";
 
-export type Exercise = { id: string; name: string; sets: number; reps: string; rest: number; note: string };
+export type Exercise = { id: string; name: string; sets: number; reps: string; rest: number; note: string; /** Picked by the gym; when missing, worked out from the name. */ muscles?: MuscleId[] };
 
 export type RoutineDay = { off: boolean; title: string; exercises: Exercise[] };
 

@@ -144,7 +144,7 @@ function LicenseBlocked({ status, gymName, onRetry }: { status: string; gymName:
           <p className="text-[11px] font-bold tracking-[0.16em] text-rose-300 uppercase">License {status}</p>
           <h1 className="mt-2 text-2xl font-black">{gymName} is paused</h1>
           <p className="mt-2 text-sm text-white/60">
-            {status === "cancelled" ? "This gym's Gymora license has been cancelled." : "This gym's Gymora license is suspended, usually because of an unpaid invoice."} Contact Gymora support to restore access.
+            {status === "cancelled" ? "This gym's GymManagement license has been cancelled." : "This gym's GymManagement license is suspended, usually because of an unpaid invoice."} Contact GymManagement support to restore access.
           </p>
           <button type="button" onClick={() => void onRetry()} className="mt-5 w-full rounded-xl bg-brand py-3 text-sm font-black text-on-brand">Check again</button>
         </div>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { PRODUCT } from "@/lib/company";
 import { MODE_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -9,9 +10,9 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Gymora",
+  title: PRODUCT,
   description: "Gym check-ins, memberships and the store.",
-  applicationName: "Gymora",
+  applicationName: PRODUCT,
 };
 
 export const viewport: Viewport = {

@@ -5,6 +5,9 @@ import { HttpError } from "./errors.js";
 export const LEVELS = ["beginner", "advanced", "pro"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+/** Body parts of the member's 3D body map. Same ids as frontend/src/lib/muscles.ts and the meshes in body.glb. */
+export const MUSCLES = ["chest", "shoulders", "traps", "back", "lowerback", "biceps", "triceps", "forearms", "abs", "obliques", "glutes", "quads", "hamstrings", "adductors", "calves"];
+
 const text = (value, max) => String(value ?? "").trim().replace(/\s+/g, " ").slice(0, max);
 
 function whole(value, min, max, message) {
@@ -41,6 +44,8 @@ export function cleanRoutine(input) {
         reps,
         rest: whole(item.rest, 0, 600, `Rest for ${title} must be between 0 and 600 seconds.`),
         note: text(item.note, 160),
+        // Only when the gym picked them by hand; otherwise the app works them out from the name.
+        ...(Array.isArray(item.muscles) && { muscles: MUSCLES.filter((muscle) => item.muscles.includes(muscle)) }),
       };
     });
     return { off: false, title: text(day.title, 40), exercises };
@@ -54,7 +59,7 @@ export async function createRoutine(store, input) {
   await store.insertRoutine({ id: randomUUID(), ...cleanRoutine(input), createdAt: now, updatedAt: now });
 }
 
-const requireRoutine = (db, id) => {
+export const requireRoutine = (db, id) => {
   const routine = db.routines.find((item) => item.id === id);
   if (!routine) throw new HttpError(404, "Routine not found");
   return routine;
@@ -81,6 +86,22 @@ export async function assignRoutine(store, input) {
   const known = new Set(db.members.map((member) => member.id));
   if (!memberIds.every((id) => known.has(id))) throw new HttpError(404, "Member not found");
   await store.assignRoutine(memberIds, { routineId, routineAssignedOn: routineId ? karachiDateKey() : null });
+}
+
+/** Workout days in a row up to today. Rest days, and a workout still to do today, do not break it. */
+export async function workoutStreak(store, memberId) {
+  const db = await store.snapshot();
+  const member = db.members.find((item) => item.id === memberId);
+  if (!member) throw new HttpError(404, "Member not found");
+  const routine = db.routines.find((item) => item.id === member.routineId);
+  if (!routine) return 0;
+  const today = karachiDateKey();
+  const trained = new Set(await store.workoutDates(memberId));
+  let streak = 0;
+  for (let date = today; ; date = addDays(date, -1)) {
+    if (trained.has(date)) streak += 1;
+    else if (date !== today && !routine.days[dayIndex(date)].off) return streak;
+  }
 }
 
 /** Ticks one exercise. A member can catch up on earlier days of this week, never on future ones. */

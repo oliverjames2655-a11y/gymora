@@ -6,6 +6,7 @@ import { validGate } from "./gate.js";
 import { notifyMemberLogin } from "./mail.js";
 import { plansFor, settingsOf } from "./gym-settings.js";
 import { unitsLeft } from "./products.js";
+import { requireRoutine } from "./routines.js";
 
 export function normalizePhone(raw) {
   const digits = String(raw || "").replace(/\D/g, "");
@@ -22,19 +23,32 @@ function requireMember(db, id) {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function addMember(store, input, auth, ctx) {
+/** The fields shared by the new member and edit member forms. */
+function readPerson(input) {
   const name = String(input.name || "").trim().replace(/\s+/g, " ");
   if (name.length < 2) throw new HttpError(400, "Enter the full name.");
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, "Enter a mobile like 0300-1234567.");
+  const email = String(input.email || "").trim().toLowerCase();
+  if (email && !EMAIL.test(email)) throw new HttpError(400, "That email does not look right.");
+  return { name, phone, email: email || null, gender: input.gender === "female" ? "female" : "male" };
+}
+
+function refuseTaken(members, { phone, email }) {
+  if (members.some((member) => member.phone === phone)) throw new HttpError(400, "That mobile is already registered.");
+  if (email && members.some((member) => member.email?.toLowerCase() === email)) throw new HttpError(400, "That email is already registered.");
+}
+
+export async function addMember(store, input, auth, ctx) {
+  const person = readPerson(input);
+  const { name, email } = person;
   const plan = plansFor(store.gym)[input.plan];
   if (!plan) throw new HttpError(400, "Pick a plan.");
   if (!METHODS.some((method) => method.id === input.method)) throw new HttpError(400, "Pick a payment method.");
-  const email = String(input.email || "").trim().toLowerCase();
-  if (email && !EMAIL.test(email)) throw new HttpError(400, "That email does not look right.");
   const db = await store.snapshot();
-  if (db.members.some((member) => member.phone === phone)) throw new HttpError(400, "That mobile is already registered.");
-  if (email && db.members.some((member) => member.email?.toLowerCase() === email)) throw new HttpError(400, "That email is already registered.");
+  refuseTaken(db.members, person);
+  const routineId = input.routineId || null;
+  if (routineId) requireRoutine(db, routineId);
 
   let authUserId = null;
   if (auth?.enabled) {
@@ -49,15 +63,13 @@ export async function addMember(store, input, auth, ctx) {
   const endsOn = addDays(today, plan.days - 1);
   await store.insertMember({
     id,
-    name,
-    phone,
-    email: email || null,
-    gender: input.gender === "female" ? "female" : "male",
+    ...person,
     joinedOn: today,
     plan: plan.id,
     startsOn: today,
     endsOn,
     ...(authUserId && { authUserId }),
+    ...(routineId && { routineId, routineAssignedOn: today }),
   });
   await store.insertPayment({
     id: randomUUID(),
@@ -72,6 +84,25 @@ export async function addMember(store, input, auth, ctx) {
   if (auth?.enabled) {
     return { mail: await notifyMemberLogin(store, ctx?.vendorStore, { name, email, password: String(input.password ?? "") }, ctx?.gymId) };
   }
+}
+
+/** Corrects a member's details and routine. Plan and dates only move through a renewal, which records the payment. */
+export async function editMember(store, memberId, input) {
+  const person = readPerson(input);
+  const db = await store.snapshot();
+  const member = requireMember(db, memberId);
+  // The email is the sign-in name in Supabase Auth, so changing it only here would lock the member out.
+  if (member.authUserId && person.email !== (member.email?.toLowerCase() ?? null)) {
+    throw new HttpError(400, "This email is used to sign in, so it cannot be changed here.");
+  }
+  refuseTaken(db.members.filter((item) => item.id !== member.id), person);
+  const routineId = input.routineId || null;
+  const moved = routineId !== (member.routineId ?? null);
+  if (moved && routineId) requireRoutine(db, routineId);
+  await store.updateMember(member.id, {
+    ...person,
+    ...(moved && { routineId, routineAssignedOn: routineId ? karachiDateKey() : null }),
+  });
 }
 
 export async function renewMember(store, memberId, input) {

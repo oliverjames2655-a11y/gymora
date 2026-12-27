@@ -2,6 +2,7 @@
 
 import { Dumbbell, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { PRODUCT } from "@/lib/company";
 import { productPhotoUrl } from "@/lib/api";
 import type { MemberStatus, Product } from "@/lib/types";
 import { initials } from "@/lib/theme";
@@ -17,7 +18,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
   );
 }
 
-/** The gym's uploaded logo and name, or a monogram in its colours; Gymora's mark outside a gym. */
+/** The gym's uploaded logo and name, or a monogram in its colours; GymManagement's mark outside a gym. */
 export function Logo() {
   const brand = useBrand();
   if (brand) {
@@ -40,8 +41,8 @@ export function Logo() {
       <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-on-brand">
         <Dumbbell size={20} strokeWidth={2.5} />
       </span>
-      <span className="text-[1.65rem] font-black tracking-tight">
-        Gym<span className="text-brand-ink">ora</span>
+      <span className="text-lg font-black tracking-tight sm:text-xl lg:text-[1.65rem]">
+        {PRODUCT.slice(0, 3)}<span className="text-brand-ink">{PRODUCT.slice(3)}</span>
       </span>
     </div>
   );

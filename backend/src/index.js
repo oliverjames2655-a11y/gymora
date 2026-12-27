@@ -7,8 +7,8 @@ import { buildState } from "./state.js";
 import { currentGate } from "./gate.js";
 import { HttpError } from "./errors.js";
 import { createAuth } from "./auth.js";
-import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
-import { assignRoutine, createRoutine, deleteRoutine, logExercise, updateRoutine } from "./routines.js";
+import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, editMember, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
+import { assignRoutine, createRoutine, deleteRoutine, logExercise, updateRoutine, workoutStreak } from "./routines.js";
 import { createProduct, updateProduct } from "./products.js";
 import { updateSettings } from "./gym-settings.js";
 import { addStaff, updateStaff } from "./gym-users.js";
@@ -112,7 +112,7 @@ const gymRoute = (fn) => async (req, res, next) => {
     const access = await gymAccess(req, ctx.gym, ctx.gymStore);
     if (req.method === "POST") {
       const license = licenseFor(ctx.vdb, ctx.gym.id);
-      if (license?.blocked) throw new HttpError(403, `This gym's Gymora license is ${license.status}. Contact Gymora support.`);
+      if (license?.blocked) throw new HttpError(403, `This gym's GymManagement license is ${license.status}. Contact GymManagement support.`);
     }
     const extra = await fn(req, access, ctx);
     await respond(res, ctx, access, extra);
@@ -164,6 +164,11 @@ app.get("/api/gate", async (req, res, next) => {
 app.post("/api/members", gymRoute(async (req, access, { gym, gymStore }) => {
   staffOnly(access);
   return addMember(gymStore, req.body ?? {}, auth, { vendorStore, gymId: gym.id });
+}));
+
+app.post("/api/members/:id", gymRoute(async (req, access, { gymStore }) => {
+  staffOnly(access);
+  await editMember(gymStore, req.params.id, req.body ?? {});
 }));
 
 app.post("/api/members/:id/login", gymRoute(async (req, access, { gym, gymStore }) => {
@@ -265,6 +270,16 @@ app.post("/api/routines/:id/delete", gymRoute(async (req, access, { gymStore }) 
   await deleteRoutine(gymStore, req.params.id);
 }));
 
+app.get("/api/members/:id/streak", async (req, res, next) => {
+  try {
+    const { gym, gymStore } = await gymOf(req);
+    selfOrStaff(await gymAccess(req, gym, gymStore), req.params.id);
+    res.json({ streak: await workoutStreak(gymStore, req.params.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/members/:id/workout", gymRoute(async (req, access, { gymStore }) => {
   selfOrStaff(access, req.params.id);
   await logExercise(gymStore, req.params.id, req.body ?? {});
@@ -281,5 +296,5 @@ export default app;
 
 const port = Number(process.env.PORT || 4400);
 if (!process.env.VERCEL) app.listen(port, () => {
-  console.log(`Gymora API listening on http://localhost:${port} (${auth.enabled ? "sign-in required" : "demo mode, no sign-in"}${auth.enabled ? `, mail ${mailConfigured() ? "on" : "off"}` : ""})`);
+  console.log(`GymManagement API listening on http://localhost:${port} (${auth.enabled ? "sign-in required" : "demo mode, no sign-in"}${auth.enabled ? `, mail ${mailConfigured() ? "on" : "off"}` : ""})`);
 });

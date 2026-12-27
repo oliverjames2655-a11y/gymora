@@ -27,9 +27,9 @@ export const SURFACES: Record<string, string[]> = {
   ocean: ["#ffffff", "#fbfcfc", "#f7f9f8", "#eff3f2", "#dadedd", "#b1b7b6", "#828787", "#5f7274", "#415b61", "#29444e", "#183240", "#0c1920"],
 };
 
-// Fixed colours offered on the gym form (Tailwind/PrimeNG 500 shades, plus Gymora lime).
+// Fixed colours offered on the gym form (Tailwind/PrimeNG 500 shades, plus GymManagement lime).
 export const PRESETS: { name: string; hex: string }[] = [
-  { name: "Gymora lime", hex: "#d6ff3f" },
+  { name: "GymManagement lime", hex: "#d6ff3f" },
   { name: "Emerald", hex: "#10b981" },
   { name: "Green", hex: "#22c55e" },
   { name: "Lime", hex: "#84cc16" },

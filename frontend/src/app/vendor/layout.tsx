@@ -5,8 +5,8 @@ import { VendorProvider } from "@/components/vendor/VendorProvider";
 import { VendorShell } from "@/components/vendor/VendorShell";
 
 export const metadata: Metadata = {
-  title: "Gymora · Vendor console",
-  description: "Manage every gym on Gymora: licenses, plans, billing and the team.",
+  title: "GymManagement · Vendor console",
+  description: "Manage every gym on GymManagement: licenses, plans, billing and the team.",
 };
 
 export default function VendorLayout({ children }: { children: React.ReactNode }) {

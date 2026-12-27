@@ -23,7 +23,7 @@ export function SettingsView() {
         <p className="text-white/50">Your gym&apos;s details, look, fees and store</p>
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
-        <Section title="Gym profile" hint="Your mobile and email are for Gymora only. Your sign-in email does not change here." initial={{ name: gym.name, city: gym.city, ownerName: gym.ownerName ?? "", phone: gym.phone ?? "", email: gym.email ?? "" }}>
+        <Section title="Gym profile" hint="Your mobile and email are for GymManagement only. Your sign-in email does not change here." initial={{ name: gym.name, city: gym.city, ownerName: gym.ownerName ?? "", phone: gym.phone ?? "", email: gym.email ?? "" }}>
           {(form, set) => (
             <>
               <Text label="Gym name" required maxLength={60} value={form.name} onValue={(name) => set({ name })} />

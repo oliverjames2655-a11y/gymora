@@ -99,12 +99,12 @@ export function waLink(phone: string, text: string) {
 }
 
 export function riskMessage(member: Member) {
-  return `Assalam o Alaikum ${member.firstName}! Gymora se baat ho rahi hai. Aap ko ${member.daysAbsent ?? "kai"} din se gym mein nahi dekha, sab khairiyat hai? Hum aap ko miss kar rahe hain. Aap ki membership ${longDate(member.endsOn)} tak active hai, jab dil kare aa jayein.`;
+  return `Assalam o Alaikum ${member.firstName}! GymManagement se baat ho rahi hai. Aap ko ${member.daysAbsent ?? "kai"} din se gym mein nahi dekha, sab khairiyat hai? Hum aap ko miss kar rahe hain. Aap ki membership ${longDate(member.endsOn)} tak active hai, jab dil kare aa jayein.`;
 }
 
 export function renewMessage(member: Member) {
   const when = member.daysLeft === 0 ? "today" : member.daysLeft === 1 ? "tomorrow" : `in ${member.daysLeft} days`;
-  return `Assalam o Alaikum ${member.firstName}! Your Gymora membership ends ${when} (${longDate(member.endsOn)}). Renew at the front desk or in the app.`;
+  return `Assalam o Alaikum ${member.firstName}! Your GymManagement membership ends ${when} (${longDate(member.endsOn)}). Renew at the front desk or in the app.`;
 }
 
 export const SOURCE: Record<CheckinSource, string> = {

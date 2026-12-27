@@ -48,6 +48,7 @@ export const api = {
   state: () => request("/api/state"),
   gate: () => call<{ code: string; secondsLeft: number; windowSeconds: number }>("/api/gate"),
   addMember: (body: unknown) => request("/api/members", { method: "POST", body: JSON.stringify(body) }),
+  updateMember: (id: string, body: unknown) => request(`/api/members/${id}`, { method: "POST", body: JSON.stringify(body) }),
   grantLogin: (id: string, body: unknown) => request(`/api/members/${id}/login`, { method: "POST", body: JSON.stringify(body) }),
   renew: (id: string, body: unknown) => request(`/api/members/${id}/renew`, { method: "POST", body: JSON.stringify(body) }),
   demoPay: (id: string) => request(`/api/members/${id}/demo-pay`, { method: "POST" }),
@@ -65,5 +66,6 @@ export const api = {
   updateRoutine: (id: string, body: unknown) => request(`/api/routines/${id}`, { method: "POST", body: JSON.stringify(body) }),
   deleteRoutine: (id: string) => request(`/api/routines/${id}/delete`, { method: "POST" }),
   assignRoutine: (routineId: string | null, memberIds: string[]) => request("/api/routines/assign", { method: "POST", body: JSON.stringify({ routineId, memberIds }) }),
+  workoutStreak: (id: string) => call<{ streak: number }>(`/api/members/${id}/streak`),
   logExercise: (id: string, body: unknown) => request(`/api/members/${id}/workout`, { method: "POST", body: JSON.stringify(body) }),
 };

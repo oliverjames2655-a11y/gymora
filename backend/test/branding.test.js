@@ -16,6 +16,7 @@ test("slugs are unique, not reserved, and legacy gyms count by name", () => {
   assert.throws(() => brandingPatch({ slug: "Iron Republic" }, vdb, null), /already used/);
   assert.throws(() => brandingPatch({ slug: "old gym" }, vdb, null), /already used/);
   assert.throws(() => brandingPatch({ slug: "vendor" }, vdb, null), /cannot be used/);
+  for (const slug of ["about", "contact", "terms", "privacy", "refund-policy", "service-policy"]) assert.throws(() => brandingPatch({ slug }, vdb, null), /cannot be used/);
   assert.equal(brandingPatch({ slug: "iron-republic" }, vdb, "a").slug, "iron-republic");
 });
 

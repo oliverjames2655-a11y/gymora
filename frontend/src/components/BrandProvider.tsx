@@ -23,7 +23,7 @@ type Load = { slug: string; brand: Brand | null; error: string | null };
 
 /**
  * Loads a gym's public branding and applies its theme to the whole page.
- * With `optional`, a missing gym just keeps the default Gymora look (used on the login screen).
+ * With `optional`, a missing gym just keeps the default GymManagement look (used on the login screen).
  */
 export function BrandProvider({ slug, optional, fallback, children }: { slug: string | null; optional?: boolean; fallback?: ReactNode; children: ReactNode }) {
   const [load, setLoad] = useState<Load | null>(null);
@@ -70,7 +70,7 @@ function GymNotFound({ message }: { message: string }) {
   return (
     <div className="grid min-h-dvh place-items-center bg-surface-0 px-6 text-center">
       <div>
-        <p className="text-[11px] font-bold tracking-[0.16em] text-white/45 uppercase">Gymora</p>
+        <p className="text-[11px] font-bold tracking-[0.16em] text-white/45 uppercase">GymManagement</p>
         <h1 className="mt-2 text-2xl font-black">Gym not found</h1>
         <p className="mt-2 text-sm text-white/55">{message}</p>
       </div>

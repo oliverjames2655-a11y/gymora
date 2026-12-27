@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Copy, MailCheck, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PRODUCT } from "@/lib/company";
 import { api } from "@/lib/api";
 import { rs } from "@/lib/format";
 import { LOOKS, TRIAL_DAYS, type Billing, type SignupResult } from "@/lib/signup";
@@ -70,8 +71,8 @@ export function SignupScreen() {
     <div className="lp min-h-dvh bg-surface-0 pb-16">
       <style>{themeCss(branding)}</style>
       <header className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5">
-        <Link href="/" aria-label="Gymora home"><Logo /></Link>
-        <div className="flex items-center gap-3 text-sm"><Link href="/login" className="py-3 font-bold text-white/70 hover:text-white">Log in</Link><ThemeToggle /></div>
+        <Link href="/" aria-label={`${PRODUCT} home`}><Logo /></Link>
+        <div className="flex items-center gap-3 text-sm"><Link href="/login" className="py-3 font-bold text-white/70 whitespace-nowrap hover:text-white">Log in</Link><ThemeToggle className="max-sm:hidden" /></div>
       </header>
       {done ? <Done result={done} logo={branding.logo} /> : (
         <main className="mx-auto max-w-5xl px-5 pt-6">

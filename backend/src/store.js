@@ -107,6 +107,7 @@ function createMemoryStore() {
           for (const id of memberIds) Object.assign(find("members", id, "Member"), patch);
           save();
         },
+        workoutDates: async (memberId) => db.workouts.filter((item) => mine(item) && item.memberId === memberId && item.done.length).map((item) => item.date),
         async saveWorkout(row) {
           const existing = db.workouts.find((item) => item.memberId === row.memberId && item.date === row.date);
           if (!existing) return push("workouts", row);
@@ -235,6 +236,7 @@ function memberRow(member) {
     starts_on: member.startsOn,
     ends_on: member.endsOn,
     ...(member.authUserId ? { auth_user_id: member.authUserId } : {}),
+    ...(member.routineId ? { routine_id: member.routineId, routine_assigned_on: member.routineAssignedOn } : {}),
   };
 }
 
@@ -401,6 +403,10 @@ async function createSupabaseStore() {
         insertMember: (row) => insert("members", memberRow(row)),
         async updateMember(id, patch) {
           const row = {};
+          if (patch.name) row.name = patch.name;
+          if (patch.phone) row.phone = patch.phone;
+          if (patch.gender) row.gender = patch.gender;
+          if (patch.routineId !== undefined) Object.assign(row, { routine_id: patch.routineId, routine_assigned_on: patch.routineAssignedOn });
           if (patch.plan) row.plan = patch.plan;
           if (patch.startsOn) row.starts_on = patch.startsOn;
           if (patch.endsOn) row.ends_on = patch.endsOn;
@@ -459,6 +465,12 @@ async function createSupabaseStore() {
               .in("id", memberIds.slice(i, i + 100)));
             if (error) throwDb(error);
           }
+        },
+        /** The days a member ticked something, newest first. The API returns 1,000 rows at most, plenty for a streak. */
+        async workoutDates(memberId) {
+          const { data, error } = await mine(supabase.from("workouts").select("date,done").eq("member_id", memberId)).order("date", { ascending: false }).limit(1000);
+          if (error) throwDb(error);
+          return data.filter((row) => row.done.length).map((row) => row.date);
         },
         async saveWorkout(row) {
           const { error } = await supabase.from("workouts")

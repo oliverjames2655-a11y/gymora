@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MessageCircle, Phone, Plus, Search } from "lucide-react";
+import { MessageCircle, Pencil, Phone, Plus, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { daysLabel, lastSeen, longDate, rs, SOURCE, visitLabel, waLink } from "@/lib/format";
 import type { Member, Order } from "@/lib/types";
 import { useGym } from "./GymProvider";
 import { PurchaseHistory } from "./PurchaseHistory";
 import { MemberRoutine } from "./RoutinesView";
-import { AddSheet, GrantLoginSheet, RenewSheet } from "./sheets";
+import { GrantLoginSheet, MemberFormSheet, RenewSheet } from "./sheets";
 import { Avatar, Card, StatusPill } from "./ui";
 
 export function MembersView() {
@@ -17,6 +17,7 @@ export function MembersView() {
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [renewing, setRenewing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [granting, setGranting] = useState(false);
   if (!data) return null;
 
@@ -69,7 +70,7 @@ export function MembersView() {
           </button>
         ))}
       </div>
-      {adding && <AddSheet onClose={() => setAdding(false)} />}
+      {adding && <MemberFormSheet onClose={() => setAdding(false)} />}
       {selected && (
         <MemberSheet
           member={selected}
@@ -79,10 +80,12 @@ export function MembersView() {
           pending={pending}
           onClose={() => setOpenId(null)}
           onCheckIn={() => run(() => api.checkIn(selected.id, { source: "desk" }), `${selected.firstName} checked in`)}
+          onEdit={() => setEditing(true)}
           onRenew={() => setRenewing(true)}
           onGrantLogin={!data.viewer.demo && !selected.loginLinked ? () => setGranting(true) : undefined}
         />
       )}
+      {selected && editing && <MemberFormSheet member={selected} onClose={() => setEditing(false)} />}
       {selected && renewing && <RenewSheet member={selected} onClose={() => setRenewing(false)} />}
       {selected && granting && <GrantLoginSheet member={selected} onClose={() => setGranting(false)} />}
     </div>
@@ -97,6 +100,7 @@ function MemberSheet({
   pending,
   onClose,
   onCheckIn,
+  onEdit,
   onRenew,
   onGrantLogin,
 }: {
@@ -107,6 +111,7 @@ function MemberSheet({
   pending: boolean;
   onClose: () => void;
   onCheckIn: () => void;
+  onEdit: () => void;
   onRenew: () => void;
   onGrantLogin?: () => void;
 }) {
@@ -117,7 +122,10 @@ function MemberSheet({
       <div role="dialog" aria-modal="true" aria-label="Member" className="absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl lg:top-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-3xl border border-white/10 bg-surface-2 px-5 pt-4 pb-8">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-black">Member</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/8">×</button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onEdit} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-on-brand"><Pencil size={14} /><span className="text-sm font-black">Edit</span></button>
+            <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/8">×</button>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Avatar initials={member.initials} color={member.color} size={56} />

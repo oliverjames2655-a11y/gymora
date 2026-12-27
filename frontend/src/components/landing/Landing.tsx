@@ -3,8 +3,10 @@
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { PRODUCT } from "@/lib/company";
 import { LOOKS, TRIAL_DAYS, signupHref, type Billing } from "@/lib/signup";
 import { themeCss } from "@/lib/theme";
+import { SiteFooter } from "../site/SiteFooter";
 import { ThemeToggle } from "../ThemeToggle";
 import { Logo } from "../ui";
 import { LiveDemo, START } from "./LiveDemo";
@@ -34,7 +36,7 @@ const STEPS = [
 ];
 
 const FAQ = [
-  ["How do I pay?", `There is no payment on this website. Your first ${TRIAL_DAYS} days are free, and our team contacts you on the mobile number you gave to arrange the plan.`],
+  ["How do I pay?", `Your first ${TRIAL_DAYS} days are free and need no card. After you sign up, our team contacts you on the mobile number you gave to arrange the plan.`],
   ["How do my members get in?", "You add a member at the front desk with their email. They receive a login and open your gym's own link, where they see their membership, visits and your store."],
   ["Do my members pay inside the app?", "No. They pay you at the desk as they do now, and you record it. The app never holds your members' money."],
   ["Can other gyms see my members?", "No. Every gym has its own members, payments and visits, and only your gym's logins can open them."],
@@ -55,7 +57,7 @@ export function Landing() {
 
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-surface-0/90 backdrop-blur">
         <div className={`${WRAP} flex h-16 items-center gap-3`}>
-          <Link href="/" aria-label="Gymora home"><Logo /></Link>
+          <Link href="/" aria-label={`${PRODUCT} home`}><Logo /></Link>
           <nav aria-label="Main" className="ml-auto flex items-center gap-1 text-sm font-bold">
             <a href="#how" className="hidden rounded-xl px-3 py-3 text-white/70 hover:text-white md:block">How it works</a>
             <a href="#pricing" className="hidden rounded-xl px-3 py-3 text-white/70 hover:text-white sm:block">Pricing</a>
@@ -168,21 +170,25 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="border-t border-white/[0.07] bg-surface-1 py-20 text-center sm:py-24">
+        <section className="border-t border-white/[0.07] py-20 sm:py-28">
           <div className={WRAP}>
-            <h2 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-black tracking-tight text-balance break-words sm:text-6xl">{typed.trim() ? `${typed.trim()} is ready when you are` : "Your gym is ready when you are"}</h2>
-            <Link href={signupHref(choice)} className={`${CTA} mt-9 text-lg`}>Start your {TRIAL_DAYS} free days <ArrowRight size={18} /></Link>
-            <p className="mt-4 flex items-center justify-center gap-2 text-sm text-white/60"><Check size={15} /> No payment on this website</p>
+            <div className="relative grid overflow-hidden rounded-[2rem] border border-white/12 bg-surface-3 lg:grid-cols-[1.35fr_1fr]">
+              <div aria-hidden className="absolute inset-0 bg-[radial-gradient(55%_90%_at_85%_100%,color-mix(in_oklab,var(--brand)_30%,transparent),transparent),radial-gradient(45%_70%_at_0%_0%,color-mix(in_oklab,var(--brand-2)_14%,transparent),transparent)]" />
+              <div className="relative min-w-0 px-6 py-12 sm:p-14 lg:py-20">
+                <h2 className="text-4xl leading-[1.02] font-black tracking-tight text-balance break-words sm:text-6xl">{typed.trim() ? `${typed.trim()} is ready when you are` : "Your gym is ready when you are"}</h2>
+                <p className="mt-5 max-w-md text-lg leading-relaxed text-white/75">Pick a plan, add your logo and send your members the link.</p>
+                <Link href={signupHref(choice)} className={`${CTA} mt-8 min-h-14 text-lg max-sm:w-full`}>Start your {TRIAL_DAYS} free days <ArrowRight size={18} className="shrink-0" /></Link>
+                <p className="mt-4 flex items-center gap-2 text-sm text-white/70 max-sm:justify-center"><Check size={15} /> No card needed to start</p>
+              </div>
+              <div aria-hidden inert className="relative h-72 px-6 lg:h-auto">
+                <Phone name={name} className="absolute top-0 left-1/2 w-[calc(100%-3rem)] -translate-x-1/2 lg:top-14 lg:rotate-3"><DeskScreen desk={START} /></Phone>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.07] py-8">
-        <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 text-sm text-white/60`}>
-          <Logo />
-          <div className="flex items-center gap-5"><a href="#pricing" className="py-3 hover:text-white">Pricing</a><Link href="/login" className="py-3 hover:text-white">Gym and member login</Link><ThemeToggle /></div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

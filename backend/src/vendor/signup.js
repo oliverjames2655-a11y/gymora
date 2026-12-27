@@ -11,7 +11,7 @@ const PER_DAY = 40; // all signups together, so they never use up the mailbox's 
 const TRIES = 15;
 const TRY_WINDOW = 10 * 60 * 1000;
 
-// Names go into an email sent from Gymora's mailbox, so nobody may use them to mail out links.
+// Names go into an email sent from GymManagement's mailbox, so nobody may use them to mail out links.
 const LINK = /[<>@\\]|:\/\/|www\.|\w\.(com|net|org|pk|io|co|me|info|xyz|link|shop|app|online|site|top|ru|ly)\b/i;
 
 /** A cleaned name that may appear in our emails: length checked, no links. */

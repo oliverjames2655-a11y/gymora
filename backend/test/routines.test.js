@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, dayIndex, karachiDateKey, weekMonday } from "../src/dates.js";
-import { assignRoutine, cleanRoutine, logExercise } from "../src/routines.js";
+import { assignRoutine, cleanRoutine, logExercise, workoutStreak } from "../src/routines.js";
 
 const squat = { id: "squat-0001", name: "Squat", sets: 3, reps: "8-12", rest: 60 };
 const off = { off: true };
@@ -60,6 +60,18 @@ test("a member ticks this week's exercises up to today only", async () => {
   await assert.rejects(logExercise(store, "m1", { date: lastWeek, exerciseId: "exercise-6" }), status(400));
   await assert.rejects(logExercise(store, "m1", { date: today, exerciseId: "gone" }), status(409));
   await assert.rejects(logExercise(store, "m2", { date: today, exerciseId }), status(400));
+});
+
+test("a streak skips rest days and today, and ends at a missed workout", async () => {
+  const today = karachiDateKey();
+  const ago = (days) => addDays(today, -days);
+  const restDay = dayIndex(ago(2));
+  const days = Array.from({ length: 7 }, (_, index) => ({ off: index === restDay }));
+  const streak = (...dates) => workoutStreak({ ...fakeStore({ members: [{ id: "m1", routineId: "r1" }, { id: "m2" }], routines: [{ id: "r1", days }] }), workoutDates: async () => dates }, "m1");
+  assert.equal(await streak(), 0);
+  assert.equal(await streak(today), 1);
+  assert.equal(await streak(ago(1), ago(3), ago(4)), 3); // today still to do, rest day between
+  assert.equal(await streak(today, ago(3), ago(4)), 1); // yesterday was missed
 });
 
 test("weeks start on Monday", () => {

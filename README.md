@@ -1,4 +1,4 @@
-# Gymora
+# GymManagement
 
 Mobile-first gym desk for memberships, check-ins, a small store, and payments. The Next.js app talks only to the Node API. The API stores data in Supabase, or in a local JSON file when Supabase is not configured.
 
@@ -59,6 +59,10 @@ Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000. The gate QR chan
 
 `/signup` lets a visitor pick a plan, enter their gym and choose its look. `POST /api/signup` creates the gym on a 14-day trial of that plan and emails the owner's login. It takes no payment and makes no invoice: the chosen monthly or yearly billing is noted in **Vendor → Activity**, and the vendor collects payment and uses **Change plan** to convert the trial. The password goes only to the email address, an email that already has a login is refused, and signups are limited to 5 a day per visitor and 40 a day in total (`backend/src/vendor/signup.js`).
 
+## Company details and policy pages
+
+`/about`, `/contact`, `/terms`, `/privacy`, `/refund-policy` and `/service-policy` are the public pages a bank or payment gateway checks. The business name, address, phone, refund rule and time limits all come from `frontend/src/lib/company.ts`. A detail left as `null` shows on the site as a highlighted `[placeholder]`, so fill every one before publishing.
+
 ## Gym white labeling
 
 Every gym has its own address: `http://localhost:3000/<gym-slug>` (for example `/gympulse-dha`). `/app` opens the live gym. In **Vendor → Gyms → Onboard gym** (or **Edit** on a gym page) set the address, upload a logo, and pick the primary and secondary colours (fixed swatches or a custom colour) and a surface palette. The owner and member apps at that address use the logo and colours, with a dark/light switch in the header. The vendor console keeps its own look and also has the switch.
@@ -83,6 +87,12 @@ For an existing Supabase project, run `supabase/store-settings-migration.sql` on
 In the **Routines** tab the gym makes day-wise routines at three levels (beginner, advanced, pro): each day is a workout or an off day, and every exercise has sets, reps, rest and a tip. Start from a ready-made week or from scratch, then assign it to members from the routine or from a member's page. Editing a routine changes it for everyone on it; duplicate it first to change it for one member.
 
 Members only see their own routine, in the **Workout** tab: the week, each day's exercises, and a step-by-step player with a rest timer. They can tick exercises for this week up to today, and the gym sees how many workouts they finished.
+
+The **Workout** tab opens with a 3D body (three.js, `components/BodyMap.tsx`): the parts trained on the picked day are red and named, **All** shows the whole week, and tapping a part opens its exercises. The part comes from the exercise's name (`lib/muscles.ts`); the gym can change it under **Body part** in the routine form. The model, `public/models/body.glb`, is adapted from Z-Anatomy under CC BY-SA 4.0: keep the credit line under the body and `public/models/LICENSE.txt`.
+
+A finished workout can be shared as a 9:16 story (`components/ShareStory.tsx`): the member turns the body, then shares a photo, or a turning video where the browser can record MP4, through the phone's own share menu. A website cannot post straight to a story, and the share menu needs HTTPS; without it the button saves the file. The streak counts workout days in a row, skipping rest days.
+
+A routine can also be picked in the new member form, and **Edit** on a member's page changes their details and routine. The plan and dates only change through a renewal, and an email used to sign in cannot be edited.
 
 For an existing Supabase project, run `supabase/routines-migration.sql` once. Until then the rest of the app works and routines stay empty.
 
