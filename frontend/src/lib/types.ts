@@ -109,7 +109,7 @@ export type GymDetails = {
   ownerName?: string;
   phone?: string;
   email?: string | null;
-  location?: { lat: number; lng: number; setAt: string } | null;
+  location?: { lat: number; lng: number; /** Metres it may be off; missing on older ones, 0 when typed. */ accuracy?: number; setAt: string } | null;
   entrance?: { locked: boolean; setAt: string } | null;
 };
 

@@ -47,9 +47,8 @@ test("a scan counts only near the gym", async () => {
   const scan = (position, id = "m1") => checkIn(store, id, { source: "qr", code: "qr", position });
   await entrance({ code: "qr" });
   await assert.rejects(scan(gate), /not set up/); // no location yet
-  await assert.rejects(settings({ location: { ...gate, accuracy: 4000 } }), status(400));
   await assert.rejects(settings({ location: { lat: "x", lng: 0, accuracy: 1 } }), status(400));
-  await settings({ location: gate });
+  await settings({ location: { ...gate, accuracy: 0 } });
   for (const away of [undefined, {}, { lat: null, lng: null, accuracy: 1 }, { ...gate, lat: 91 }, north(200), north(400, 100000)]) {
     await assert.rejects(scan(away), (error) => error.status === 403 && error.message === "You are not at the gym");
   }
@@ -58,6 +57,16 @@ test("a scan counts only near the gym", async () => {
   await scan(north(120));
   assert.deepEqual([db.checkins[0].memberId, db.checkins[0].source], ["m1", "qr"]);
   await assert.rejects(scan(gate), /Already/);
+});
+
+test("a rough gym location is saved, and gives members up to 100 m more", async () => {
+  const { gym, store, entrance, settings } = setup();
+  const scan = (position) => checkIn(store, "m1", { source: "qr", code: "qr", position });
+  await entrance({ code: "qr" });
+  await settings({ location: { ...gate, accuracy: 4000 } });
+  assert.equal(gym.settings.location.accuracy, 4000);
+  await assert.rejects(scan(north(280)), status(403));
+  await scan(north(240));
 });
 
 test("the portal stays closed until today's check-in, and only once the gym is set up", async () => {

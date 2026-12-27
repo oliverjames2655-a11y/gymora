@@ -80,11 +80,20 @@ export function SettingsView() {
 function LocationCard() {
   const { data, pending, run } = useGym();
   const [finding, setFinding] = useState(false);
+  const [typed, setTyped] = useState("");
   const { location } = data!.gym;
   const save = async () => {
     setFinding(true);
     await run(async () => api.saveSettings({ location: await currentPosition() }), "Gym location saved");
     setFinding(false);
+  };
+  const saveTyped = async () => {
+    const [, lat, lng] = /^\s*\(?(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\)?\s*$/.exec(typed) ?? [];
+    const ok = await run(async () => {
+      if (!lat) throw new Error("Paste both numbers, like 24.8138, 67.0672");
+      return api.saveSettings({ location: { lat: Number(lat), lng: Number(lng), accuracy: 0 } });
+    }, "Gym location saved");
+    if (ok) setTyped("");
   };
   return (
     <Card className="p-4 lg:p-6">
@@ -96,9 +105,21 @@ function LocationCard() {
           <a href={`https://www.google.com/maps?q=${location.lat},${location.lng}`} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink">See on map</a>
         </p>
       ) : <p className="mt-4 text-sm font-bold text-amber-300">Not set yet</p>}
+      {(location?.accuracy ?? 0) > 100 && <p className="mt-2 text-sm text-amber-300">Saved, but it may be off by about {Math.round(location!.accuracy!)} m. Check it on the map. If the point is wrong, paste the right one below.</p>}
       <button type="button" disabled={pending || finding} onClick={() => void save()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-on-brand disabled:opacity-40 sm:w-auto sm:px-8">
         <MapPin size={18} /> <span className="font-black">{finding ? "Finding your location…" : location ? "Update to my current location" : "Use my current location"}</span>
       </button>
+      <form
+        className="mt-4 border-t border-white/10 pt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveTyped();
+        }}
+      >
+        <Text label="Or paste the exact point" required placeholder="24.8138, 67.0672" value={typed} onValue={setTyped} />
+        <p className="mt-1 text-xs text-white/45">In Google Maps, press and hold on your gym, then copy the two numbers.</p>
+        <button type="submit" disabled={pending || finding || !typed.trim()} className="mt-3 w-full rounded-2xl bg-white/10 py-3 disabled:opacity-40 sm:w-auto sm:px-8"><span className="font-bold">Save this point</span></button>
+      </form>
     </Card>
   );
 }

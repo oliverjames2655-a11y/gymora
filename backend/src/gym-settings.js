@@ -65,9 +65,8 @@ export async function updateSettings(vendorStore, gymId, actorName, input) {
   if (input.location !== undefined) {
     const spot = readPosition(input.location);
     if (!spot) throw new HttpError(400, "We could not read your location. Try again.");
-    // A computer often only knows the city, and every member would then be turned away.
-    if (spot.accuracy > 100) throw new HttpError(400, `Your location is only known to within ${Math.round(spot.accuracy)} m. Open this on your phone at the gym, with GPS on, and try again.`);
-    next.location = { lat: spot.lat, lng: spot.lng, setAt: new Date().toISOString() };
+    // Never refused for being rough: the owner sees how rough it is and can type the exact point.
+    next.location = { ...spot, setAt: new Date().toISOString() };
   }
   if (input.fees !== undefined) {
     next.fees = Object.fromEntries(Object.values(PLANS).map((plan) => {

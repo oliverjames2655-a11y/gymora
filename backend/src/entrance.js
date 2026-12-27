@@ -4,7 +4,7 @@ import { settingsOf } from "./gym-settings.js";
 
 /** How far from the saved spot still counts as "at the gym". */
 const RADIUS_M = 150;
-/** Phones are often wrong indoors and say by how much; that much extra is allowed, up to this. */
+/** Phones are often wrong indoors and say by how much; that much extra is allowed, up to this, for the member and for the saved spot. */
 const MAX_SLACK_M = 100;
 
 const number = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -37,7 +37,8 @@ export function verifyScan(gym, input) {
   const { entrance, location } = settingsOf(gym);
   if (String(input.code ?? "").trim() !== entrance.code) throw new HttpError(400, "This QR code has expired. Scan the one at the entrance.");
   const here = readPosition(input.position);
-  if (!here || metersBetween(here, location) > RADIUS_M + Math.min(here.accuracy, MAX_SLACK_M)) throw new HttpError(403, "You are not at the gym");
+  const slack = (accuracy) => Math.min(accuracy ?? 0, MAX_SLACK_M);
+  if (!here || metersBetween(here, location) > RADIUS_M + slack(here.accuracy) + slack(location.accuracy)) throw new HttpError(403, "You are not at the gym");
 }
 
 /** The owner scans the printed QR, which locks it. A new one needs an unlock first, and replaces (expires) the old one. */
