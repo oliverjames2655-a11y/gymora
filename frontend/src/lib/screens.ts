@@ -15,7 +15,7 @@ export const MAIN_SCREENS: Screen[] = [
 
 /** In the sidebar on a computer; behind the gear button on a phone, where the bottom bar is full. */
 export const ADMIN_SCREENS: Screen[] = [
-  { id: "entrance", label: "Entrance QR", hint: "Scan, lock and change the QR code that members scan", Icon: QrCode },
+  { id: "entrance", label: "Entrance QR", hint: "Make and print the QR code that members scan", Icon: QrCode },
   { id: "users", label: "Users", hint: "See who can sign in, and add or edit trainers", Icon: UserCog },
   { id: "settings", label: "Settings", hint: "Gym details, fees, look and store options", Icon: Settings },
   { id: "permissions", label: "Permissions", hint: "This page. They can only switch screens they have themselves", Icon: ShieldCheck },

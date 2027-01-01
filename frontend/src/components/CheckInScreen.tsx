@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AttendanceCircle } from "@/components/EntranceScan";
 import { useGym } from "@/components/GymProvider";
 import { useGymHref } from "@/components/BrandProvider";
-import { EntranceScan } from "@/components/EntranceScan";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Frame, Logo, Splash } from "@/components/ui";
 
@@ -14,7 +14,8 @@ export function CheckInScreen() {
   const router = useRouter();
   const home = useGymHref()();
   const { data, error, isMember } = useGym();
-  const open = isMember && data?.viewer.locked === false;
+  const member = isMember ? data?.members[0] : undefined;
+  const open = Boolean(member) && (member!.checkedInToday || !data!.gym.entranceReady || !window.location.search);
   useEffect(() => {
     if (open) router.replace(home);
   }, [open, home, router]);
@@ -28,7 +29,12 @@ export function CheckInScreen() {
   return (
     <Frame>
       <header className="flex items-center justify-between gap-3 py-4"><Logo /><ThemeToggle /></header>
-      {isMember ? <EntranceScan initialCode={window.location.search ? window.location.href : undefined} /> : (
+      {member ? (
+        <>
+          <AttendanceCircle member={member} initialCode={window.location.href} />
+          <Link href={home} className="mt-6 block text-center font-bold text-brand-ink">Back to the gym app</Link>
+        </>
+      ) : (
         <>
           <p>This page is for members. Check someone in from their page in the Members tab.</p>
           <Link href={home} className="mt-4 inline-block font-bold text-brand-ink">Back to the gym app</Link>

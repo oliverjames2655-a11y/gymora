@@ -110,7 +110,7 @@ export type GymDetails = {
   phone?: string;
   email?: string | null;
   location?: { lat: number; lng: number; /** Metres it may be off; missing on older ones, 0 when typed. */ accuracy?: number; setAt: string } | null;
-  entrance?: { locked: boolean; setAt: string } | null;
+  entrance?: { code: string; setAt: string } | null;
 };
 
 export type Order = {
@@ -160,9 +160,6 @@ export type Viewer = {
   staffId: string | null;
   memberId: string | null;
   demo: boolean;
-  /** A member who has not checked in today: the state holds none of their data yet. */
-  locked: boolean;
-  firstName?: string;
 };
 
 export type Session =

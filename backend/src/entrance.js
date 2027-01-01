@@ -1,4 +1,3 @@
-import { karachiDateKey } from "./dates.js";
 import { HttpError } from "./errors.js";
 import { settingsOf } from "./gym-settings.js";
 
@@ -22,14 +21,8 @@ export function metersBetween(a, b) {
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Members are asked to scan only once the owner has set both the QR and the location; before that nobody could pass. */
+/** Members can scan only once the owner has set both the QR and the location; before that nobody could pass. */
 export const entranceReady = (gym) => Boolean(settingsOf(gym).entrance?.code && settingsOf(gym).location);
-
-/** A member's portal opens with that day's check-in, by scan or at the desk. */
-export function portalLocked(gym, checkins, memberId) {
-  const today = karachiDateKey();
-  return entranceReady(gym) && !checkins.some((checkin) => checkin.memberId === memberId && karachiDateKey(checkin.at) === today);
-}
 
 /** Refuses a scan of any code but the active one, or from away from the gym. */
 export function verifyScan(gym, input) {
@@ -41,19 +34,10 @@ export function verifyScan(gym, input) {
   if (!here || metersBetween(here, location) > RADIUS_M + slack(here.accuracy) + slack(location.accuracy)) throw new HttpError(403, "You are not at the gym");
 }
 
-/** The owner scans the printed QR, which locks it. A new one needs an unlock first, and replaces (expires) the old one. */
+/** Makes this the active entrance QR. The one before it expires. */
 export async function updateEntrance(vendorStore, gymId, input) {
   const gym = (await vendorStore.snapshot()).gyms.find((item) => item.id === gymId);
-  const current = settingsOf(gym).entrance;
-  let entrance;
-  if (input.code !== undefined) {
-    const code = String(input.code).trim();
-    if (!code || code.length > 1000) throw new HttpError(400, "That QR code cannot be used. Try another one.");
-    if (current?.locked) throw new HttpError(409, "The entrance QR is locked. Unlock it first.");
-    entrance = { code, locked: true, setAt: new Date().toISOString() };
-  } else {
-    if (!current) throw new HttpError(400, "Scan the entrance QR first.");
-    entrance = { ...current, locked: Boolean(input.locked) };
-  }
-  await vendorStore.update("gyms", gym.id, { settings: { ...gym.settings, entrance } });
+  const code = String(input.code ?? "").trim();
+  if (!code || code.length > 1000) throw new HttpError(400, "That QR code cannot be used. Try another one.");
+  await vendorStore.update("gyms", gym.id, { settings: { ...gym.settings, entrance: { code, setAt: new Date().toISOString() } } });
 }

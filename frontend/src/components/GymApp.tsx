@@ -6,7 +6,6 @@ import { ADMIN_SCREENS, MAIN_SCREENS } from "@/lib/screens";
 import { SignOutButton } from "./SignOutButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { DashboardView } from "./DashboardView";
-import { EntranceScan } from "./EntranceScan";
 import { EntranceView } from "./EntranceView";
 import { useGym } from "./GymProvider";
 import { MemberView } from "./MemberView";
@@ -51,8 +50,7 @@ export function GymApp() {
 
   if (!data) return <Splash />;
 
-  const { locked } = data.viewer;
-  const nav = role === "owner" ? MAIN_SCREENS.filter((screen) => can(screen.id)) : locked ? [] : MEMBER;
+  const nav = role === "owner" ? MAIN_SCREENS.filter((screen) => can(screen.id)) : MEMBER;
   const admin = ADMIN_SCREENS.filter((screen) => can(screen.id));
   const adminTab = admin.some((screen) => screen.id === tab);
 
@@ -118,7 +116,7 @@ export function GymApp() {
           {role === "owner" && tab === "routines" && <RoutinesView />}
           {role === "owner" && tab === "store" && <StoreView />}
           {role === "owner" && tab === "payments" && <PaymentsView />}
-          {role === "member" && (locked ? <EntranceScan /> : <MemberView />)}
+          {role === "member" && <MemberView />}
         </div>
         {nav.length > 0 && <nav style={{ gridTemplateColumns: `repeat(${nav.length}, 1fr)` }} className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-[430px] -translate-x-1/2 border-t border-white/10 bg-surface-0/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
           {nav.map(({ id, label, Icon }) => {

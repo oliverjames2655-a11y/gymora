@@ -2,9 +2,9 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { createStore } from "./store.js";
-import { canChangeRoutine, canReach, notTrainer, ownerOnly, portalOpen, scoped, screenOnly, visibleRows } from "./access.js";
+import { canChangeRoutine, canReach, notTrainer, ownerOnly, scoped, screenOnly, visibleRows } from "./access.js";
 import { buildState } from "./state.js";
-import { portalLocked, updateEntrance } from "./entrance.js";
+import { updateEntrance } from "./entrance.js";
 import { HttpError } from "./errors.js";
 import { createAuth } from "./auth.js";
 import { addMember, adjustStock, cancelOrder, checkIn, createOrder, demoPay, editMember, finishOrder, grantMemberLogin, renewMember } from "./actions.js";
@@ -96,16 +96,14 @@ async function gymAccess(req, gym, gymStore) {
   }
   const db = await gymStore.snapshot();
   const member = db.members.find((item) => item.authUserId === req.user.id);
-  if (member) return { kind: "member", memberId: member.id, locked: portalLocked(gym, db.checkins, member.id) };
+  if (member) return { kind: "member", memberId: member.id };
   throw new HttpError(403, "This account is not linked to this gym.");
 }
 
 async function respond(res, { gym, gymStore }, access, extra) {
   const [db, vdb] = await Promise.all([gymStore.snapshot(), vendorStore.snapshot()]);
   const fresh = vdb.gyms.find((item) => item.id === gym.id) ?? gym;
-  const viewer = access.kind === "staff" ? { ...access, screens: screensFor(fresh, access.role) }
-    // Checked again on fresh data, so the reply to a good scan already opens the portal.
-    : { ...access, locked: portalLocked(fresh, db.checkins, access.memberId) };
+  const viewer = access.kind === "staff" ? { ...access, screens: screensFor(fresh, access.role) } : access;
   const sees = (screen) => Boolean(viewer.screens?.includes(screen));
   const users = sees("users") ? await auth.listGymStaff(gym) : [];
   res.json({
@@ -210,7 +208,6 @@ app.post("/api/members/:id/checkin", gymRoute(async (req, access, { gymStore }) 
 }));
 
 app.post("/api/orders", gymRoute(async (req, access, { gymStore }) => {
-  portalOpen(access);
   canReach(access, req.body?.memberId);
   if (access.kind === "staff") screenOnly(access, "store");
   await createOrder(gymStore, req.body ?? {}, { byMember: access.kind === "member" });
@@ -320,7 +317,6 @@ app.get("/api/members/:id/streak", async (req, res, next) => {
   try {
     const { gym, gymStore } = await gymOf(req);
     const access = await gymAccess(req, gym, gymStore);
-    portalOpen(access);
     canReach(access, req.params.id);
     if (access.kind === "staff") screenOnly(access, "members", "routines");
     res.json({ streak: await workoutStreak(gymStore, req.params.id) });
@@ -330,7 +326,6 @@ app.get("/api/members/:id/streak", async (req, res, next) => {
 });
 
 app.post("/api/members/:id/workout", gymRoute(async (req, access, { gymStore }) => {
-  portalOpen(access);
   canReach(access, req.params.id);
   if (access.kind === "staff") screenOnly(access, "members", "routines");
   await logExercise(gymStore, req.params.id, req.body ?? {});

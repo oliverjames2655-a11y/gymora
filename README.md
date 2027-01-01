@@ -55,9 +55,9 @@ Plans: Monthly Rs 6,000, Quarterly Rs 16,000, Annual Rs 55,000.
 
 ## Attendance: entrance QR and location
 
-The owner does two things once: **Settings → Gym location** (stand in the gym with a phone and press the button; it always saves, and a rough location can be corrected by pasting the exact point from Google Maps), and **Entrance QR** (scan the printed code stuck at the entrance; the screen can also make one to print). The scanned code is locked and works every day. To change it, unlock, then scan the new one; the old one expires at that moment.
+The owner does two things once: **Settings → Gym location** (stand in the gym with a phone and press the button; it always saves, and a rough location can be corrected by pasting the exact point from Google Maps), and **Entrance QR** (press **Generate QR code**, then print it and stick it at the entrance). The code is active at once and works every day. Generating a new one expires the old one at that moment.
 
-After both are set, a member who signs in sees only the scan screen, and the API sends none of their data. A scan needs the active code and a location within 150 m of the gym (plus up to 100 m for the phone's own stated error, and up to 100 m for the saved gym location's, `backend/src/entrance.js`). It marks attendance and opens the portal until midnight, Pakistan time; a desk check-in opens it too. The member's location is checked, not stored. Both values live in `gyms.settings`, so `supabase/store-settings-migration.sql` must have been run. The camera and location need HTTPS, except on localhost.
+After both are set, the circle on the member's Home screen opens the camera; the rest of the portal is open with or without a scan. A scan needs the active code and a location within 150 m of the gym (plus up to 100 m for the phone's own stated error, and up to 100 m for the saved gym location's, `backend/src/entrance.js`). It marks that day's attendance, once per day, Pakistan time. The member's location is checked, not stored. Both values live in `gyms.settings`, so `supabase/store-settings-migration.sql` must have been run. The camera and location need HTTPS, except on localhost.
 
 ## Landing page and signup
 

@@ -14,11 +14,6 @@ export function screenOnly(access, ...screens) {
   if (!screens.some((screen) => access.screens.includes(screen))) throw new HttpError(403, "The gym owner has not switched this screen on for your role.");
 }
 
-/** Until the member checks in at the entrance today, the API gives them nothing but the scan. */
-export function portalOpen(access) {
-  if (access.locked) throw new HttpError(403, "Scan the entrance QR at the gym first.");
-}
-
 /** Adding members, renewing and app logins involve money and accounts, so a trainer never does them. */
 export function notTrainer(access) {
   if (access.role === "trainer") throw new HttpError(403, "Trainers cannot do this. Ask the front desk.");
@@ -52,7 +47,7 @@ export function visibleRows(db, access) {
 
 /** What one viewer may see of the gym's state: staff get the data of their screens, a member their own rows and the items on sale. */
 export function scoped(state, access) {
-  const viewer = { kind: access.kind, role: access.role ?? null, staffId: access.staffId ?? null, memberId: access.memberId ?? null, demo: Boolean(access.demo), locked: Boolean(access.locked), screens: access.screens ?? [] };
+  const viewer = { kind: access.kind, role: access.role ?? null, staffId: access.staffId ?? null, memberId: access.memberId ?? null, demo: Boolean(access.demo), screens: access.screens ?? [] };
   if (access.kind !== "member") {
     const on = (...screens) => screens.some((screen) => access.screens.includes(screen));
     const reach = (row) => access.role !== "trainer" || access.memberIds.has(row.memberId);
@@ -68,22 +63,6 @@ export function scoped(state, access) {
       checkins14: on("dashboard") ? state.checkins14 : [],
       hours: on("dashboard") ? state.hours : [],
       revenue: on("payments") && access.role !== "trainer" ? state.revenue : { memberships: 0, addons: 0, total: 0 },
-    };
-  }
-  if (access.locked) {
-    const [me] = state.members.filter((member) => member.id === access.memberId);
-    return {
-      ...state,
-      viewer: { ...viewer, firstName: me?.firstName },
-      members: [],
-      products: [],
-      routines: [],
-      orders: [],
-      payments: [],
-      todayCheckins: [],
-      checkins14: [],
-      hours: [],
-      revenue: { memberships: 0, addons: 0, total: 0 },
     };
   }
   const mine = (row) => row.memberId === access.memberId;

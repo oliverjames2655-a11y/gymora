@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CircleCheckBig } from "lucide-react";
 import { api } from "@/lib/api";
-import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, timeOf, visitLabel, waLink } from "@/lib/format";
+import { addDays, CATEGORY, daysLabel, longDate, rs, SOURCE, visitLabel, waLink } from "@/lib/format";
 import type { Product } from "@/lib/types";
+import { AttendanceCircle } from "./EntranceScan";
 import { useGym } from "./GymProvider";
 import { PurchaseHistory } from "./PurchaseHistory";
 import { RequestSheet } from "./sheets";
@@ -55,16 +55,7 @@ export function MemberView() {
             <p className="mt-2 text-sm text-white/50">Valid until <span className="font-semibold text-white">{longDate(member.endsOn)}</span></p>
           </Card>
           <div className="space-y-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-2xl lg:border lg:border-white/10 lg:bg-surface-3 lg:p-8">
-          <div className="grid place-items-center py-2">
-            <div className={`grid h-52 w-52 place-items-center rounded-full text-center ${member.checkedInToday ? "bg-brand text-on-brand" : "border-4 border-white/10"}`}>
-              <div className="px-6">
-                <CircleCheckBig className="mx-auto mb-1" />
-                <p className="text-2xl leading-tight font-black">{member.checkedInToday ? "Attendance marked" : "Not checked in today"}</p>
-                {member.checkedInToday && <p className="text-sm font-semibold">at {timeOf(member.lastVisitAt!)}</p>}
-              </div>
-            </div>
-          </div>
-          {!member.checkedInToday && <p className="text-center text-sm text-white/50">Your gym has not set up its entrance QR yet. Check in at the front desk.</p>}
+          <AttendanceCircle member={member} />
           <p className="text-center text-sm font-semibold text-white/70">{data.gymQuiet ? "Gym is quiet right now" : "Gym is busy right now"}</p>
           </div>
           <Card className="p-4">

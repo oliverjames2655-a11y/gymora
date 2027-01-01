@@ -31,7 +31,7 @@ export function gymDetails(gym, isOwner, seesEntrance) {
     storeOpen,
     entranceReady: entranceReady(gym),
     ...(isOwner && { ownerName: gym.ownerName, phone: gym.phone, email: gym.email }),
-    ...((isOwner || seesEntrance) && { location, entrance: entrance && { locked: entrance.locked, setAt: entrance.setAt } }),
+    ...((isOwner || seesEntrance) && { location, entrance: entrance && { code: entrance.code, setAt: entrance.setAt } }),
   };
 }
 
